@@ -93,3 +93,9 @@ Resultado observado: **109 tests, 12 fallas, 1 error**. Las fallas/errores corre
 - Reforzar validaciones de Vendedor/Almacén con casos borde y pruebas de “no side effects”.
 - Arreglar fixtures de `MainTest` para que la suite de integración vuelva a dar señal.
 - Agregar tests para: “Mis ventas” (cajero), oneshot/setup inicial de admin, recuperación de cuenta, notificaciones y dinero para cambio.
+
+### Recomendación de implementación (algoritmos)
+
+- Para las validaciones de entrada (CI, teléfono, identificador, nombre/texto, contraseña), se recomienda implementar un **DFA (Autómata Finito Determinista)** por tipo de campo.
+- Motivo: hace explícitos los estados de validación, evita ambigüedades de regex y facilita probar bordes (acepta/rechaza).
+- Los tests de `ValidadorDatosTest` deben usarse como guía de comportamiento; la implementación interna puede cambiar a DFA sin cambiar el contrato esperado.
