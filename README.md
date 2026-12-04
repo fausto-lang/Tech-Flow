@@ -99,4 +99,4 @@ Resultado observado: **109 tests, 12 fallas, 1 error**. Las fallas/errores corre
 - Para las validaciones de entrada (CI, teléfono, identificador, nombre/texto, contraseña), se recomienda implementar un **DFA (Autómata Finito Determinista)** por tipo de campo.
 - Motivo: hace explícitos los estados de validación, evita ambigüedades de regex y facilita probar bordes (acepta/rechaza).
 - Los tests de `ValidadorDatosTest` deben usarse como guía de comportamiento; la implementación interna puede cambiar a DFA sin cambiar el contrato esperado.
-- Test guía (pendiente de mover a `src/test/java` cuando exista la clase): `documentacion/tests-pendientes/AutomataFinitoDeterministaTest.java`.
+- (tareas) pendientes - test guía (mover a `src/test/java` cuando exista la clase): `documentacion/(tareas) pendientes/AutomataFinitoDeterministaTest.java`.
