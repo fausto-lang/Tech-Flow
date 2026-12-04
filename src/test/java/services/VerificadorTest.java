@@ -225,4 +225,52 @@ class VerificadorTest {
         Verificador verificador = new Verificador(directorio);
         assertNull(verificador.iniciarSesion("adm", "incorrecta"));
     }
+
+    @Test
+    @DisplayName("iniciarSesion con CI valida y contrasena correcta devuelve empleado")
+    public void iniciarSesionConCiValidaDevuelveEmpleado() throws Exception {
+        MotorCSV csv = new MotorCSV(directorio);
+        csv.escribirCSV(csv.rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"3000001", "Admin", "ADMINISTRADOR", "admin123"}));
+        Verificador verificador = new Verificador(directorio);
+        Empleado empleado = verificador.iniciarSesion("3000001", "admin123");
+        assertEquals("3000001", empleado.getCi());
+    }
+
+    @Test
+    @DisplayName("iniciarSesion con CI fuera de rango devuelve null")
+    public void iniciarSesionConCiFueraDeRangoDevuelveNull() throws Exception {
+        MotorCSV csv = new MotorCSV(directorio);
+        csv.escribirCSV(csv.rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"2999999", "Admin", "ADMINISTRADOR", "admin123"}));
+        Verificador verificador = new Verificador(directorio);
+        Empleado empleado = verificador.iniciarSesion("2999999", "admin123");
+        assertNull(empleado);
+    }
+
+    @Test
+    @DisplayName("iniciarSesion con nombre en lugar de CI devuelve null")
+    public void iniciarSesionConNombreDevuelveNull() throws Exception {
+        MotorCSV csv = new MotorCSV(directorio);
+        csv.escribirCSV(csv.rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"3000001", "Admin", "ADMINISTRADOR", "admin123"}));
+        Verificador verificador = new Verificador(directorio);
+        Empleado empleado = verificador.iniciarSesion("Admin", "admin123");
+        assertNull(empleado);
+    }
+
+    @Test
+    @DisplayName("iniciarSesion con codigo ADM-001 devuelve null")
+    public void iniciarSesionConCodigoAdm001DevuelveNull() throws Exception {
+        MotorCSV csv = new MotorCSV(directorio);
+        csv.escribirCSV(csv.rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"ADM-001", "Admin", "ADMINISTRADOR", "admin123"}));
+        Verificador verificador = new Verificador(directorio);
+        Empleado empleado = verificador.iniciarSesion("ADM-001", "admin123");
+        assertNull(empleado);
+    }
 }

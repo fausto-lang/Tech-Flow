@@ -54,3 +54,42 @@ de producción.
 La carpeta [`documentacion/`](documentacion/DOCUMENTACION.md) contiene el informe técnico,
 el manual de instalación y el manual de usuario, junto con instrucciones para
 generar sus PDF.
+
+## Actualización de pruebas (primera etapa)
+
+### Qué se hizo
+
+- Se agregaron tests unitarios (JUnit 5, un assert por test) para reforzar validaciones de datos, sin modificar código de producción.
+- Nuevos/actualizados:
+  - `src/test/java/services/ValidadorDatosTest.java` (nuevo): validación de CI de Bolivia.
+  - `src/test/java/user/GestorTest.java`: validaciones de CI al crear empleado.
+  - `src/test/java/services/VerificadorTest.java`: casos de login esperados por CI.
+- Regla de CI definida para las pruebas:
+  - Identificador único de empleado: **CI numérica**.
+  - Login esperado: **CI + contraseña**.
+  - Rango válido: **3.000.000** a **25.000.000**.
+  - Debe rechazar: valores fuera de rango, no numéricos, vacíos/null, espacios, guion/decimal y códigos tipo `ADM-001`.
+
+### Resultado actual de estas pruebas
+
+Ejecución:
+
+```bash
+mvn -q -Dtest=ValidadorDatosTest,GestorTest,VerificadorTest test
+```
+
+Resultado observado: **109 tests, 12 fallas, 1 error**. Las fallas/errores corresponden a brechas de implementación actual (no a errores de compilación de los tests).
+
+### Qué se espera que implemente desarrollo
+
+- Hacer que `ValidadorDatos.ciValida(...)` cumpla la regla de CI (numérica y rango 3.000.000–25.000.000).
+- Hacer que `Gestor.anadirEmpleado(...)` rechace CI inválidas y no persista cambios cuando la validación falla.
+- Migrar el login (`Verificador.iniciarSesion`) a autenticación por **CI + contraseña** (no por nombre), rechazando `ADM-001`/formatos no válidos.
+- Actualizar datos semilla/fixtures para no depender de `ADM-001` (usar CI válida) y mantener consistencia con el nuevo login.
+- Mantener el criterio de validación: entrada inválida => error/rechazo claro y sin efectos secundarios (no modificar CSV/stock/caja).
+
+### Próxima etapa (después de poner esto en verde)
+
+- Reforzar validaciones de Vendedor/Almacén con casos borde y pruebas de “no side effects”.
+- Arreglar fixtures de `MainTest` para que la suite de integración vuelva a dar señal.
+- Agregar tests para: “Mis ventas” (cajero), oneshot/setup inicial de admin, recuperación de cuenta, notificaciones y dinero para cambio.
