@@ -555,4 +555,60 @@ class GestorTest {
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
     }
+
+    @Test
+    @DisplayName("Rechaza un empleado con CI menor al minimo de Bolivia")
+    public void rechazaEmpleadoConCiMenorAlMinimo() {
+        Gestor gestor = gestor();
+        Empleado empleado = new Empleado("2999999", "Beatriz", "pw1234", Rol.CAJERO);
+        assertFalse(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Rechaza un empleado con CI mayor al maximo de Bolivia")
+    public void rechazaEmpleadoConCiMayorAlMaximo() {
+        Gestor gestor = gestor();
+        Empleado empleado = new Empleado("25000001", "Beatriz", "pw1234", Rol.CAJERO);
+        assertFalse(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Rechaza un empleado con CI no numerica")
+    public void rechazaEmpleadoConCiNoNumerica() {
+        Gestor gestor = gestor();
+        Empleado empleado = new Empleado("ABC1234", "Beatriz", "pw1234", Rol.CAJERO);
+        assertFalse(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Rechaza un empleado con codigo ADM-001")
+    public void rechazaEmpleadoConCodigoAdm001() {
+        Gestor gestor = gestor();
+        Empleado empleado = new Empleado("ADM-001", "Beatriz", "pw1234", Rol.CAJERO);
+        assertFalse(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Acepta un empleado con CI en rango minimo de Bolivia")
+    public void aceptaEmpleadoConCiMinima() {
+        Gestor gestor = gestor();
+        Empleado empleado = new Empleado("3000000", "Beatriz", "pw1234", Rol.CAJERO);
+        assertTrue(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Acepta un empleado con CI en rango maximo de Bolivia")
+    public void aceptaEmpleadoConCiMaxima() {
+        Gestor gestor = gestor();
+        Empleado empleado = new Empleado("25000000", "Beatriz", "pw1234", Rol.CAJERO);
+        assertTrue(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Empleado invalido por CI no se persiste en empleados")
+    public void empleadoConCiInvalidaNoSePersiste() {
+        Gestor gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("2999999", "Beatriz", "pw1234", Rol.CAJERO));
+        assertFalse(csv().existeArchivo(csv().rutaDatos("empleado.csv").toString()));
+    }
 }

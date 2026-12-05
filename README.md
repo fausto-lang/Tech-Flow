@@ -1,20 +1,102 @@
-#  ---------------------------><--------------------
+# Tech-Flow
 
+Aplicación de escritorio para apoyar la gestión de inventario, entradas y ventas
+de una tienda. Está desarrollada en Java 17 con JavaFX y guarda sus datos locales
+en archivos CSV dentro de `data/`.
 
+## Funcionalidades
 
-- Ahora es una sola ventana moderna, ya no se abre una ventana encima de la otra.
-- La ventana anterior peleaba con bspwm y se trababa, ahora se acomoda bien como un solo recuadro.
-- Nueva clase Navegador, que es la que se encarga de cambiar de pantalla sin abrir ventanas nuevas.
-- Las pantallas de login, administrador, vendedor y almacén cambian con una transición suave, ya no es un corte seco.
-- Los formularios y avisos ya no salen como ventanas flotantes, salen como cuadritos dentro de la misma ventana.
-- La ventana quedó más chica y más ancha, para que no se salga de la pantalla.
-- En ventas ya no se desborda el contenido, todo cabe y hay scroll cuando hace falta.
-- La tarjeta de la caja quedó más chiquita, acorde a lo que muestra.
-- El panel de entradas de almacén quedó más ancho, ya no se corta lo de la derecha.
-- Los avisos cortos quedaron chiquitos, como deben ser.
-- Al importar un CSV ahora sale una vista previa con todo lo que trae, podés ver si está completo y confirmar a propósito.
-- Al terminar una venta sale un cuadro con el resumen, para guardar el archivo o cerrar, ya no se imprime en la terminal.
-- En el login hay un botón para cambiar entre tono claro y oscuro, y el tono que elegís queda para toda la sesión.
----
+- Acceso de empleados con los roles administrador, cajero y almacenero.
+- Administración de caja, productos, empleados y proveedores.
+- Consulta de inventario y alerta visual para productos con cinco unidades o menos.
+- Registro e importación de entradas de almacén.
+- Búsqueda de productos, carrito, proformas, ventas, anulaciones y garantías.
+- Exportación de resúmenes e informes de texto desde las pantallas correspondientes.
 
-> PS: fausto vende humo
+## Requisitos
+
+- JDK 17.
+- Maven instalado y disponible como `mvn`.
+- Entorno gráfico de escritorio para ejecutar JavaFX.
+
+## Compilar, probar y ejecutar
+
+Desde esta carpeta, donde se encuentra `pom.xml`:
+
+```powershell
+mvn test
+mvn javafx:run
+```
+
+Para limpiar y ejecutar las pruebas:
+
+```powershell
+mvn clean test
+```
+
+Las pruebas usan JUnit 5. Los resultados detallados se guardan en
+`target/surefire-reports/`.
+
+El punto de entrada configurado por Maven es la interfaz JavaFX (`com.overbyte.Main`).
+El código también conserva un menú de consola en `src/main/java/Main.java`; ese
+archivo no es el punto de entrada que usa `mvn javafx:run`.
+
+## Datos y copias de seguridad
+
+La aplicación usa los CSV de `data/` como almacenamiento de trabajo. Haz una
+copia de esa carpeta antes de ejecutar operaciones que modifiquen datos o de
+reemplazar archivos. Las contraseñas se guardan en texto legible en
+`data/empleado.csv`; los datos de muestra no deben reutilizarse como credenciales
+de producción.
+
+## Documentación
+
+La carpeta [`documentacion/`](documentacion/DOCUMENTACION.md) contiene el informe técnico,
+el manual de instalación y el manual de usuario, junto con instrucciones para
+generar sus PDF.
+
+## Actualización de pruebas (primera etapa)
+
+### Qué se hizo
+
+- Se agregaron tests unitarios (JUnit 5, un assert por test) para reforzar validaciones de datos, sin modificar código de producción.
+- Nuevos/actualizados:
+  - `src/test/java/services/ValidadorDatosTest.java` (nuevo): validación de CI de Bolivia.
+  - `src/test/java/user/GestorTest.java`: validaciones de CI al crear empleado.
+  - `src/test/java/services/VerificadorTest.java`: casos de login esperados por CI.
+- Regla de CI definida para las pruebas:
+  - Identificador único de empleado: **CI numérica**.
+  - Login esperado: **CI + contraseña**.
+  - Rango válido: **3.000.000** a **25.000.000**.
+  - Debe rechazar: valores fuera de rango, no numéricos, vacíos/null, espacios, guion/decimal y códigos tipo `ADM-001`.
+
+### Resultado actual de estas pruebas
+
+Ejecución:
+
+```bash
+mvn -q -Dtest=ValidadorDatosTest,GestorTest,VerificadorTest test
+```
+
+Resultado observado: **109 tests, 12 fallas, 1 error**. Las fallas/errores corresponden a brechas de implementación actual (no a errores de compilación de los tests).
+
+### Qué se espera que implemente desarrollo
+
+- Hacer que `ValidadorDatos.ciValida(...)` cumpla la regla de CI (numérica y rango 3.000.000–25.000.000).
+- Hacer que `Gestor.anadirEmpleado(...)` rechace CI inválidas y no persista cambios cuando la validación falla.
+- Migrar el login (`Verificador.iniciarSesion`) a autenticación por **CI + contraseña** (no por nombre), rechazando `ADM-001`/formatos no válidos.
+- Actualizar datos semilla/fixtures para no depender de `ADM-001` (usar CI válida) y mantener consistencia con el nuevo login.
+- Mantener el criterio de validación: entrada inválida => error/rechazo claro y sin efectos secundarios (no modificar CSV/stock/caja).
+
+### Próxima etapa (después de poner esto en verde)
+
+- Reforzar validaciones de Vendedor/Almacén con casos borde y pruebas de “no side effects”.
+- Arreglar fixtures de `MainTest` para que la suite de integración vuelva a dar señal.
+- Agregar tests para: “Mis ventas” (cajero), oneshot/setup inicial de admin, recuperación de cuenta, notificaciones y dinero para cambio.
+
+### Recomendación de implementación (algoritmos)
+
+- Para las validaciones de entrada (CI, teléfono, identificador, nombre/texto, contraseña), se recomienda implementar un **DFA (Autómata Finito Determinista)** por tipo de campo.
+- Motivo: hace explícitos los estados de validación, evita ambigüedades de regex y facilita probar bordes (acepta/rechaza).
+- Los tests de `ValidadorDatosTest` deben usarse como guía de comportamiento; la implementación interna puede cambiar a DFA sin cambiar el contrato esperado.
+- (tareas) pendientes - test guía (mover a `src/test/java` cuando exista la clase): `documentacion/(tareas) pendientes/AutomataFinitoDeterministaTest.java`.
