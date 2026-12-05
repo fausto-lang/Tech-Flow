@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagrama de clases | Tech Flow</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f3f6fb;
+      color: #172033;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 18px 24px;
+      background: #ffffffed;
+      border-bottom: 1px solid #dbe3ef;
+      box-shadow: 0 2px 10px #17203312;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      color: #536179;
+      font-size: 0.92rem;
+    }
+
+    main {
+      padding: 18px;
+    }
+
+    .hint {
+      max-width: 1200px;
+      margin: 0 auto 12px;
+      color: #536179;
+      font-size: 0.9rem;
+    }
+
+    .diagram-shell {
+      max-width: 100%;
+      min-height: 70vh;
+      overflow: auto;
+      padding: 24px;
+      background: #fff;
+      border: 1px solid #dbe3ef;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px #17203310;
+    }
+
+    .mermaid {
+      min-width: 1500px;
+      text-align: center;
+    }
+
+    .error {
+      display: none;
+      padding: 16px;
+      color: #8d1b1b;
+      background: #fff1f1;
+      border: 1px solid #f1bcbc;
+      border-radius: 8px;
+    }
+
+    @media print {
+      header {
+        position: static;
+        box-shadow: none;
+      }
+
+      main {
+        padding: 0;
+      }
+
+      .hint {
+        display: none;
+      }
+
+      .diagram-shell {
+        overflow: visible;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="diagram-error" class="error">
+      No se pudo cargar Mermaid. Revisa tu conexion a internet y vuelve a abrir esta pagina.
+    </div>
+    <section class="diagram-shell" aria-label="Diagrama UML de clases">
+      <pre class="mermaid">
+classDiagram
+direction LR
+
+class ConfiguracionCSV {
+  +String DELIMITADOR_POR_DEFECTO$
+  +String CODIFICACION$
+  +ConfiguracionCSV()
+}
+
+class Cliente {
+  -String ci
+  -String nombre
+  +Cliente()
+  +Cliente(String ci, String nombre)
+  +getCi() String
+  +getNombre() String
+  +isEsFrecuente() boolean
+  +equals(Object o) boolean
+  +hashCode() int
+  +toString() String
+}
+
+class Inventario {
+  -int STOCK_CRITICO$
+  -Map~String, Producto~ productos
+  -Map~String, Integer~ unidadesVendidas
+  +registrarProducto(Producto producto) boolean
+  +buscarEnInventario(String codigo) Producto
+  +actualizarStock(String codigo, int cantidad) boolean
+  +registrarVenta(String codigo, int cantidad) boolean
+  +listarProductosProximosAAgotarse() List~Producto~
+  +obtenerPopularidadProductos() Map~String, Integer~
+}
+
+class Producto {
+  -String idProducto
+  -String marca
+  -double precioEntrada
+  -double precioVenta
+  -int stock
+  -String nombre
+  -String descripcion
+  -String categoria
+  +Producto(String idProducto, String nombre, double precioEntrada, double precioVenta, String descripcion, int stock, String marca, String categoria)
+  +getIdProducto() String
+  +getMarca() String
+  +getPrecioEntrada() double
+  +getPrecioVenta() double
+  +getStock() int
+  +getNombre() String
+  +getDescripcion() String
+  +getCategoria() String
+  +setPrecioEntrada(double precioEntrada) void
+  +setPrecioVenta(double precioVenta) void
+  +setStock(int stock) void
+  +equals(Object o) boolean
+  +hashCode() int
+  +toString() String
+}
+
+class Proveedor {
+  -String nombre
+  -String codigo
+  -int contacto
+  -List~Producto~ productos
+  +Proveedor(String nombre, String codigo, int contacto, List~Producto~ productos)
+  +Proveedor(String nombre, String codigo, int contacto)
+  +getNombreProveedor() String
+  +getCodigoProveedor() String
+  +getContactoProveedor() int
+  +getProductos() List~Producto~
+  +setContactoProveedor(int contactoProveedor) void
+  +setNombreProveedor(String nombreProveedor) void
+  +setCodigoProveedor(String codigoProveedor) void
+  +entregarProducto(Producto producto) void
+  +equals(Object o) boolean
+  +hashCode() int
+  +toString() String
+}
+
+class MotorCSV {
+  -Path directorioDatos
+  +MotorCSV()
+  +MotorCSV(Path directorioDatos)
+  +rutaDatos(String nombreArchivo) Path
+  +leerCSV(String rutaArchivo) List~String[]~
+  +leerCSV(String rutaArchivo, String delimitador) List~String[]~
+  +escribirCSV(String rutaArchivo, List~String[]~ datos) boolean
+  +escribirCSV(String rutaArchivo, List~String[]~ datos, boolean append) boolean
+  +agregarFila(String rutaArchivo, String[] fila) boolean
+  +actualizarFila(String rutaArchivo, int indiceFila, String[] nuevaFila) boolean
+  +eliminarFila(String rutaArchivo, int indiceFila) boolean
+  +eliminarFilaPorClave(String rutaArchivo, int columnaClave, String valorClave) boolean
+  +existeArchivo(String rutaArchivo) boolean
+  +inicializarCSV(String rutaArchivo, String[] encabezados) boolean
+  +importarDatos(String rutaOrigen, String rutaDestino) boolean
+  +exportarReporte(String rutaDestino) boolean
+  -agregarAlReporte(List~String[]~ reporte, Path ruta, String tipo) void
+  -parsearContenido(String contenido, String delimitador) List~String[]~
+  -formatearFila(String[] fila, String delimitador) String
+}
+
+class ValidadorDatos {
+  -ValidadorDatos()
+  +textoValido(String texto)$ boolean
+  +identificadorValido(String identificador)$ boolean
+  +ciValida(String ci)$ boolean
+  +telefonoValido(String telefono)$ boolean
+  +telefonoValido(int telefono)$ boolean
+  +contrasenaValida(String contrasena)$ boolean
+}
+
+class Verificador {
+  -String ARCHIVO_EMPLEADOS$
+  -MotorCSV motorCSV
+  -Map~String, String~ credencialesPrueba
+  +Verificador()
+  +Verificador(Path directorioDatos)
+  +iniciarSesion(String nombre, String contrasenaIngresada) Empleado
+  +iniciarSesion(String nombre, String contrasenaIngresada, Rol rolSolicitado) Empleado
+  +registrarUsuario(String ci, String contrasena) void
+  +verificarUsuario(String ci, String contrasena) boolean
+  +isCajaAbierta()$ boolean
+  +isCajaAbierta(Path rutaCaja)$ boolean
+  -inicializarEmpleadosSiNoExisten() void
+  -rutaEmpleados() String
+  -columna(String[] encabezado, String nombre) int
+}
+
+class Almacen {
+  -String ARCHIVO_INVENTARIO$
+  -String ARCHIVO_ENTRADAS$
+  -String[] CABECERA_INVENTARIO$
+  -String[] CABECERA_ENTRADAS$
+  -MotorCSV motorCSV
+  +Almacen(String ci, String nombre, String contrasena)
+  +Almacen(String ci, String nombre, String contrasena, Path directorioDatos)
+  -Almacen(String ci, String nombre, String contrasena, MotorCSV motorCSV)
+  +ingresarProductoNuevo(Producto producto) boolean
+  +ingresarProductoExistente(String codigo, int cantidad) boolean
+  +ingresarEntradaDesdeArchivo(String rutaArchivo) boolean
+  -productoValido(Producto producto) boolean
+  -leerInventario() List~String[]~
+  -leerEntradas() List~String[]~
+  -buscarFila(List~String[]~ filas, String codigo) String[]
+  -filaProducto(Producto producto) String[]
+  -registrarEntrada(String proveedor, String idProducto, String nombre, int cantidad, String precio) boolean
+  -primerProveedor() String
+  -filaEntrada(Recepcion recepcion) String[]
+  -existeProveedor(String codigo) boolean
+  -columna(String[] encabezado, String nombre) int
+  -ruta(String archivo) String
+}
+
+class Recepcion {
+  -String idProveedor
+  -String idProducto
+  -String nombre
+  -int cantidad
+  -String precio
+  -Recepcion(String idProveedor, String idProducto, String nombre, int cantidad, String precio)
+}
+
+class Empleado {
+  -String ci
+  -String nombre
+  -String contrasena
+  -Rol rol
+  +Empleado()
+  +Empleado(String ci, String nombre, String contrasena, Rol rol)
+  +getCi() String
+  +getNombre() String
+  +getContrasena() String
+  +getRol() Rol
+  +equals(Object o) boolean
+  +hashCode() int
+  +toString() String
+}
+
+class Gestor {
+  -String ARCHIVO_CAJA$
+  -String ARCHIVO_INVENTARIO$
+  -String ARCHIVO_VENTAS$
+  -String ARCHIVO_EMPLEADOS$
+  -String ARCHIVO_PROVEEDORES$
+  -String ARCHIVO_ENTRADAS$
+  -String[] CABECERA_EMPLEADOS$
+  -String[] CABECERA_PROVEEDORES$
+  -String[] CABECERA_INVENTARIO$
+  -int STOCK_CRITICO$
+  -MotorCSV motorCSV
+  +Gestor(String ci, String nombre, String contrasena)
+  +Gestor(String ci, String nombre, String contrasena, Path directorioDatos)
+  +abrirCaja() boolean
+  +cerrarCaja() boolean
+  +verVentasEIngresosDiarios() void
+  +verInventario() void
+  +ingresarEntradaProducto(Producto entrada) boolean
+  +ingresarEntradasDesdeCSV(String rutaArchivo) boolean
+  +verAnalisisEntradasDiarias() void
+  +anadirEmpleado(Empleado empleado) boolean
+  +eliminarEmpleado(String ci) boolean
+  +anadirProveedor(Proveedor proveedor) boolean
+  +generarIdProveedor() String
+  +eliminarProveedor(String idProveedor) boolean
+  +anadirProducto(Producto producto) boolean
+  +generarIdProducto() String
+  +eliminarProducto(String codigo) boolean
+  +generarPedidoProveedor(String idProveedor, List~Producto~ productos) void
+  +listarProductosProximosAAgotarse() List~Producto~
+  +consultarVentasPorRangoFechas(LocalDate inicio, LocalDate fin) void
+  +exportarReporteExcelOCSV(String ruta) boolean
+  -escribirEstadoCaja(String estado) boolean
+  -eliminarPorClave(String archivo, String clave) boolean
+  -existeValor(List~String[]~ filas, int columna, String valor) boolean
+  -leerConCabecera(String archivo, String[] cabecera) List~String[]~
+  -existeProveedor(String codigo) boolean
+  -generarIdentificador(String archivo, String prefijo) String
+  -leerProducto(String codigo) Producto
+  -filaProducto(Producto producto) String[]
+  -ruta(String archivo) String
+  -directorioDatos() Path
+  -valor(String[] fila, int indice, String porDefecto) String
+  -vacio(String valor) boolean
+}
+
+class Rol {
+  ADMINISTRADOR
+  CAJERO
+  ALMACENERO
+}
+
+class Vendedor {
+  -String ARCHIVO_INVENTARIO$
+  -String ARCHIVO_VENTAS$
+  -String ARCHIVO_CLIENTES$
+  -String ARCHIVO_GARANTIAS$
+  -int MESES_GARANTIA$
+  -String[] CABECERA_VENTAS$
+  -String[] CABECERA_GARANTIAS$
+  -MotorCSV motorCSV
+  +Vendedor(String ci, String nombre, String contrasena)
+  +Vendedor(String ci, String nombre, String contrasena, Path directorioDatos)
+  -Vendedor(String ci, String nombre, String contrasena, MotorCSV motorCSV)
+  +venderProducto(String codigoProducto, String nombreCliente, int cantidad) boolean
+  +generarOrdenDeVenta(String nombreCliente, Map~String, Integer~ productos) String
+  +generarOrdenDeVenta(String nombreCliente, String ciCliente, String telefonoCliente, Map~String, Integer~ productos) String
+  +eliminarVenta(String idVenta) boolean
+  +generarOrdenDeVenta(Producto producto) String
+  +ingresarOrdenDesdeArchivo(String rutaArchivo) boolean
+  +confirmarVenta(String idOrden) boolean
+  +consultarGarantia(String referencia) List~String~
+  +buscarEnInventario(String terminoBusqueda) Producto
+  +generarFactura(String idOrden, String nombreCliente, List~String~ lineas) String
+  +generarFactura(Producto venta) String
+  +calcularCosto(double pCosto, double oCosto, double iva) double
+  -ponerCosto(double pCosto, double oCosto, double iva) double
+  +buscarPorRazon(String razon) Map~String, Object~
+  -actualizarStockDesdeVentas(List~String[]~ ventas, String id, boolean devolver) boolean
+  -buscarFila(List~String[]~ filas, String idProducto) String[]
+  -leerVentas() List~String[]~
+  -cajaAbierta() boolean
+  -ruta(String archivo) String
+  -generarIdOrden() String
+  -generarIdVenta() String
+  -columna(String[] encabezado, String nombre) int
+  -nombreCliente(List~String[]~ ventas, String idOrden) String
+  -guardarCliente(String nombre, String ci, String telefono) String
+  -asegurarColumna(List~String[]~ filas, String nombre) int
+  -texto(String[] fila, int indice) String
+  -datoCliente(List~String[]~ ventas, String idOrden, int indice) String
+  -crearGarantias(List~String[]~ ventas, String idOrden, String idCliente, String ciCliente, String nombre, String telefono) boolean
+  -buscarGarantia(List~String[]~ garantias, String idVenta) String[]
+  -lineasFactura(List~String[]~ ventas, String idOrden) List~String~
+}
+
+Empleado <|-- Gestor : hereda
+Empleado <|-- Almacen : hereda
+Empleado <|-- Vendedor : hereda
+Empleado --> Rol : tiene
+Inventario o-- "0..*" Producto : administra
+Proveedor o-- "0..*" Producto : ofrece
+Almacen *-- Recepcion : clase interna
+Gestor ..> MotorCSV : usa
+Almacen ..> MotorCSV : usa
+Vendedor ..> MotorCSV : usa
+Verificador ..> MotorCSV : usa
+MotorCSV ..> ConfiguracionCSV : configura
+Verificador ..> Gestor : instancia segun rol
+Verificador ..> Almacen : instancia segun rol
+Verificador ..> Vendedor : instancia segun rol
+Gestor ..> ValidadorDatos : valida datos
+Almacen ..> ValidadorDatos : valida datos
+Vendedor ..> ValidadorDatos : valida datos
+Gestor ..> Producto : gestiona
+Gestor ..> Proveedor : gestiona
+Vendedor ..> Producto : vende
+      </pre>
+    </section>
+  </main>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    const diagram = document.querySelector(".mermaid");
+    const formatParameters = (parameters) => {
+      if (!parameters.trim()) {
+        return "";
+      }
+
+      const parts = [];
+      let current = "";
+      let insideGeneric = false;
+      for (const character of parameters) {
+        if (character === "~") {
+          insideGeneric = !insideGeneric;
+        }
+        if (character === "," && !insideGeneric) {
+          parts.push(current.trim());
+          current = "";
+        } else {
+          current += character;
+        }
+      }
+      parts.push(current.trim());
+
+      return parts.map((part) => {
+        const parameter = part.match(/^(.+?)\s+([A-Za-z_$][\w$]*)$/);
+        return parameter ? `${parameter[2]}: ${parameter[1]}` : part;
+      }).join(", ");
+    };
+    const normalizedDiagram = diagram.textContent.split("\n").map((line) => {
+      const member = line.trim();
+      const method = member.match(/^([+\-#~])([A-Za-z_$][\w$]*)\(([^)]*)\)(.*)$/);
+      if (method) {
+        return `${method[1]}${method[2]}(${formatParameters(method[3])})${method[4].replace(/\$/g, "")}`;
+      }
+
+      const field = member.match(/^([+\-#~])([\w$]+(?:\[\])?)\s+(.+)$/);
+      if (field) {
+        return `${field[1]}${field[3].replace(/\$/g, "")}: ${field[2]}`;
+      }
+
+      return line;
+    }).join("\n");
+    diagram.textContent = normalizedDiagram;
+
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "neutral",
+      class: {
+        useMaxWidth: false
+      },
+      themeVariables: {
+        fontFamily: "Segoe UI, Arial, sans-serif",
+        fontSize: "14px",
+        primaryColor: "#eaf2ff",
+        primaryBorderColor: "#5276a5",
+        lineColor: "#61728a"
+      }
+    });
+
+    mermaid.run().catch((error) => {
+      console.error("No se pudo renderizar el diagrama:", error);
+      document.getElementById("diagram-error").style.display = "block";
+    });
+  </script>
+</body>
+</html>
