@@ -1,20 +1,25 @@
 package user;
 
+import config.ArchivosCSV;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-import config.ArchivosCSV;
+import models.CompraCliente;
 import models.Producto;
 import services.CajaVendedor;
 import services.MotorCSV;
@@ -23,11 +28,14 @@ import services.ValidadorDatos;
 /** Cajero responsable de preparar proformas, confirmar ventas y emitir facturas. */
 public class Vendedor extends Empleado {
 
-        private static final int MESES_GARANTIA = 12;
+    /** Plazo máximo, en días calendario, para anular una venta confirmada. */
+    public static final int DIAS_LIMITE_DEVOLUCION = 7;
+
+    private static final int MESES_GARANTIA = 12;
     private static final String[] CABECERA_VENTAS = {"idVenta", "idOrden", "estado", "ciCliente",
             "nombreCliente", "idProducto", "nombreProducto", "cantidad", "precioUnitario",
             "total", "fechaVenta", "ciEmpleado", "idCliente", "telefonoCliente", "idGarantia"};
-        private static final String[] CABECERA_GARANTIAS = {"idGarantia", "idVenta", "idOrden", "idCliente",
+    private static final String[] CABECERA_GARANTIAS = {"idGarantia", "idVenta", "idOrden", "idCliente",
             "ciCliente", "nombreCliente", "telefonoCliente", "idProducto", "nombreProducto",
             "fechaInicio", "fechaFin", "estado", "ciEmpleado"};
 
@@ -75,32 +83,210 @@ public class Vendedor extends Empleado {
         }
         String ci = ciCliente == null ? "" : ciCliente.trim();
         String telefono = telefonoCliente == null ? "" : telefonoCliente.trim();
-        List<Producto> seleccion = new ArrayList<>();
+        Map<String, Producto> seleccion = new LinkedHashMap<>();
+        Map<String, Integer> cantidadesSeleccionadas = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> linea : productos.entrySet()) {
-            Producto producto = buscarEnInventario(linea.getKey());
-            if (producto == null || linea.getValue() == null || linea.getValue() <= 0
-                    || producto.getStock() < linea.getValue()) {
+            if (linea.getKey() == null || linea.getKey().isBlank()
+                    || linea.getValue() == null || linea.getValue() <= 0) {
                 return null;
             }
-            seleccion.add(producto);
+            Producto producto = buscarEnInventario(linea.getKey());
+            if (producto == null) {
+                return null;
+            }
+            String idProducto = producto.getIdProducto();
+            int cantidadTotal;
+            try {
+                cantidadTotal = Math.addExact(
+                        cantidadesSeleccionadas.getOrDefault(idProducto, 0), linea.getValue());
+            } catch (ArithmeticException e) {
+                return null;
+            }
+            if (producto.getStock() < cantidadTotal) {
+                return null;
+            }
+            cantidadesSeleccionadas.put(idProducto, cantidadTotal);
+            seleccion.putIfAbsent(idProducto, producto);
         }
 
         String idOrden = generarIdOrden();
         String fecha = LocalDateTime.now().toString();
         List<String[]> ventas = leerVentas();
-        for (int i = 0; i < seleccion.size(); i++) {
-            Producto producto = seleccion.get(i);
-            int cantidad = productos.get(producto.getIdProducto());
+        for (Map.Entry<String, Producto> entrada : seleccion.entrySet()) {
+            Producto producto = entrada.getValue();
+            int cantidad = cantidadesSeleccionadas.get(entrada.getKey());
             double precio = producto.getPrecioVenta();
             double total = precio * cantidad;
-                String idVenta = generarIdVenta();
-                ventas.add(new String[]{idVenta, idOrden, "PROFORMA", ci, nombreCliente.trim(),
+            String idVenta = generarIdVenta();
+            ventas.add(new String[]{idVenta, idOrden, "PROFORMA", ci, nombreCliente.trim(),
                     producto.getIdProducto(), producto.getNombre(), String.valueOf(cantidad),
                     String.valueOf(precio), String.valueOf(total), fecha, getCi(),
                     ci.isBlank() ? "CLI-PENDIENTE" : "CLI-" + ci, telefono,
                     "GAR-PEND-" + idVenta});
         }
         return motorCSV.escribirCSV(ruta(ArchivosCSV.VENTAS), ventas, false) ? idOrden : null;
+    }
+
+    /**
+     * Busca las compras y proformas activas de un cliente por su CI.
+     * Agrupa las líneas por orden para mostrar una sola compra con su fecha y total.
+     * También encuentra ventas antiguas que solo tienen el idCliente asociado.
+     */
+    public List<CompraCliente> buscarComprasCliente(String ci) {
+        List<CompraCliente> compras = new ArrayList<>();
+        String ciBuscada = normalizarCi(ci);
+        if (ciBuscada.isEmpty()) {
+            return compras;
+        }
+        Set<String> idsCliente = idsClientePorCi(ciBuscada);
+        Map<String, CompraBuilder> porOrden = new LinkedHashMap<>();
+        List<String[]> ventas = leerVentas();
+        for (int i = 1; i < ventas.size(); i++) {
+            String[] fila = ventas.get(i);
+            if (fila.length <= 10 || texto(fila, 2).equalsIgnoreCase("ANULADA")) {
+                continue;
+            }
+            if (!coincideCliente(fila, ciBuscada, idsCliente)) {
+                continue;
+            }
+            String referencia = texto(fila, 1).isBlank() ? texto(fila, 0) : texto(fila, 1);
+            CompraBuilder compra = porOrden.computeIfAbsent(referencia, CompraBuilder::new);
+            compra.agregar(fila);
+        }
+        for (CompraBuilder compra : porOrden.values()) {
+            compras.add(compra.construir());
+        }
+        compras.sort((a, b) -> {
+            if (a.getFecha() == null && b.getFecha() == null) {
+                return a.getReferencia().compareToIgnoreCase(b.getReferencia());
+            }
+            if (a.getFecha() == null) {
+                return 1;
+            }
+            if (b.getFecha() == null) {
+                return -1;
+            }
+            return b.getFecha().compareTo(a.getFecha());
+        });
+        return compras;
+    }
+
+    private Set<String> idsClientePorCi(String ciBuscada) {
+        Set<String> ids = new HashSet<>();
+        List<String[]> clientes = motorCSV.leerCSV(ruta(ArchivosCSV.CLIENTES));
+        if (clientes.isEmpty()) {
+            return ids;
+        }
+        int columnaId = columna(clientes.get(0), "idCliente");
+        int columnaCi = columna(clientes.get(0), "ci");
+        if (columnaId < 0) {
+            return ids;
+        }
+        for (int i = 1; i < clientes.size(); i++) {
+            String[] fila = clientes.get(i);
+            String id = texto(fila, columnaId).trim();
+            if (id.isEmpty()) {
+                continue;
+            }
+            boolean coincideCi = columnaCi >= 0 && normalizarCi(texto(fila, columnaCi)).equals(ciBuscada);
+            boolean coincideId = normalizarCi(id).equals(ciBuscada);
+            if (coincideCi || coincideId) {
+                ids.add(normalizarCi(id));
+            }
+        }
+        return ids;
+    }
+
+    private boolean coincideCliente(String[] fila, String ciBuscada, Set<String> idsCliente) {
+        String ciFila = texto(fila, 3).trim();
+        if (normalizarCi(ciFila).equals(ciBuscada)) {
+            return true;
+        }
+        String idCliente = texto(fila, 12).trim();
+        return (!idCliente.isEmpty() && idsCliente.contains(normalizarCi(idCliente)))
+                || (!ciFila.isEmpty() && idsCliente.contains(normalizarCi(ciFila)));
+    }
+
+    private static String normalizarCi(String ci) {
+        return ci == null ? "" : ci.replaceAll("[\\s.\\-]", "").toUpperCase(Locale.ROOT);
+    }
+
+    private static LocalDateTime parseFecha(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String fecha = valor.trim();
+        try {
+            return LocalDateTime.parse(fecha);
+        } catch (DateTimeParseException e) {
+            try {
+                return LocalDate.parse(fecha).atStartOfDay();
+            } catch (DateTimeParseException ignorada) {
+                return null;
+            }
+        }
+    }
+
+    private static boolean dentroDelPlazoDeDevolucion(LocalDateTime fecha) {
+        if (fecha == null) {
+            return false;
+        }
+        long dias = Math.max(0, ChronoUnit.DAYS.between(fecha.toLocalDate(), LocalDate.now()));
+        return dias <= DIAS_LIMITE_DEVOLUCION;
+    }
+
+    /** Constructor auxiliar para agrupar las líneas de una misma orden. */
+    private static final class CompraBuilder {
+        private final String referencia;
+        private final List<String> productos = new ArrayList<>();
+        private BigDecimal total = BigDecimal.ZERO;
+        private LocalDateTime fecha;
+        private String estado = "";
+        private int lineas;
+
+        private CompraBuilder(String referencia) {
+            this.referencia = referencia;
+        }
+
+        private void agregar(String[] fila) {
+            lineas++;
+            if (estado.isBlank()) {
+                estado = texto(fila, 2).trim().toUpperCase(Locale.ROOT);
+            }
+            if (fecha == null) {
+                fecha = parseFecha(texto(fila, 10));
+            }
+            try {
+                total = total.add(new BigDecimal(texto(fila, 9).trim()));
+            } catch (NumberFormatException ignorada) {
+                // Si una línea tiene un importe inválido, se conserva el total de las demás.
+            }
+            String producto = texto(fila, 6).trim();
+            String cantidad = texto(fila, 7).trim();
+            if (!producto.isEmpty()) {
+                productos.add(cantidad.isEmpty() ? producto : producto + " x" + cantidad);
+            }
+        }
+
+        private CompraCliente construir() {
+            long dias = fecha == null ? -1
+                    : Math.max(0, ChronoUnit.DAYS.between(fecha.toLocalDate(), LocalDate.now()));
+            boolean confirmada = "CONFIRMADA".equals(estado);
+            boolean dentroPlazo = !confirmada
+                    || (fecha != null && dias <= DIAS_LIMITE_DEVOLUCION);
+            String resumen;
+            if (productos.isEmpty()) {
+                resumen = "Sin detalle de productos";
+            } else if (productos.size() <= 2) {
+                resumen = String.join(", ", productos);
+            } else {
+                resumen = productos.get(0) + ", " + productos.get(1)
+                        + " (+" + (productos.size() - 2) + ")";
+            }
+            return new CompraCliente(referencia, fecha,
+                    total.setScale(2, RoundingMode.HALF_UP), estado, lineas, resumen,
+                    dias, dentroPlazo, dentroPlazo);
+        }
     }
 
     /** Anula una orden pendiente o una venta confirmada, restituyendo su inventario. */
@@ -113,18 +299,27 @@ public class Vendedor extends Empleado {
         boolean encontrada = false;
         boolean confirmada = false;
         boolean anulada = false;
+        LocalDateTime fechaConfirmada = null;
         for (String[] fila : ventas) {
             if (fila.length > 2
                     && (fila[0].equalsIgnoreCase(referencia) || fila[1].equalsIgnoreCase(referencia))) {
                 encontrada = true;
-                confirmada |= fila[2].equals("CONFIRMADA");
-                anulada |= fila[2].equals("ANULADA");
+                if (fila[2].equalsIgnoreCase("CONFIRMADA")) {
+                    confirmada = true;
+                    if (fechaConfirmada == null) {
+                        fechaConfirmada = parseFecha(fila.length > 10 ? fila[10] : "");
+                    }
+                }
+                anulada |= fila[2].equalsIgnoreCase("ANULADA");
             }
         }
         if (anulada) {
             return false;
         }
         if (!encontrada) {
+            return false;
+        }
+        if (confirmada && !dentroDelPlazoDeDevolucion(fechaConfirmada)) {
             return false;
         }
         if (confirmada && !actualizarStockDesdeVentas(ventas, referencia, true)) {
@@ -174,7 +369,7 @@ public class Vendedor extends Empleado {
                 return false;
             }
             String id = colOrden >= 0 && colOrden < fila.length && !fila[colOrden].isBlank()
-                    ? fila[colOrden] : "IMPORT-" + i;
+                    ? fila[colOrden].trim().toUpperCase(Locale.ROOT) : "IMPORT-" + i;
             try {
                 int cantidad = Integer.parseInt(fila[colCantidad]);
                 if (cantidad <= 0 || fila[colCliente].isBlank() || fila[colProducto].isBlank()
@@ -184,12 +379,23 @@ public class Vendedor extends Empleado {
                         || !ValidadorDatos.telefonoValido(fila[colTelefono])) {
                     return false;
                 }
+                String nombreCliente = fila[colCliente].trim();
+                String ciCliente = fila[colCi].trim();
+                String telefonoCliente = fila[colTelefono].trim();
+                if (!datosClienteConsistentes(id, nombreCliente, ciCliente, telefonoCliente,
+                        clientes, cis, telefonos)) {
+                    return false;
+                }
+                Producto producto = buscarEnInventario(fila[colProducto].trim());
+                if (producto == null) {
+                    return false;
+                }
                 ordenes.computeIfAbsent(id, clave -> new LinkedHashMap<>())
-                        .merge(fila[colProducto], cantidad, Integer::sum);
-                clientes.put(id, fila[colCliente]);
-                cis.put(id, fila[colCi]);
-                telefonos.put(id, fila[colTelefono]);
-            } catch (NumberFormatException e) {
+                        .merge(producto.getIdProducto(), cantidad, Math::addExact);
+                clientes.putIfAbsent(id, nombreCliente);
+                cis.putIfAbsent(id, ciCliente);
+                telefonos.putIfAbsent(id, telefonoCliente);
+            } catch (NumberFormatException | ArithmeticException e) {
                 return false;
             }
         }
@@ -209,6 +415,18 @@ public class Vendedor extends Empleado {
             }
         }
         return !ordenes.isEmpty();
+    }
+
+    private boolean datosClienteConsistentes(String idOrden, String nombreCliente, String ciCliente,
+                                              String telefonoCliente, Map<String, String> clientes,
+                                              Map<String, String> cis, Map<String, String> telefonos) {
+        if (!clientes.containsKey(idOrden)) {
+            return true;
+        }
+        return clientes.get(idOrden).equalsIgnoreCase(nombreCliente)
+                && normalizarCi(cis.get(idOrden)).equals(normalizarCi(ciCliente))
+                && telefonos.get(idOrden).replaceAll("[^0-9]", "")
+                        .equals(telefonoCliente.replaceAll("[^0-9]", ""));
     }
 
     /** Confirma todas las líneas de una proforma y descuenta las existencias. */
@@ -481,11 +699,22 @@ public class Vendedor extends Empleado {
 
     private boolean actualizarStockDesdeVentas(List<String[]> ventas, String id, boolean devolver) {
         List<String[]> inventario = motorCSV.leerCSV(ruta(ArchivosCSV.INVENTARIO));
-        Map<String, Integer> cantidades = new HashMap<>();
+        Map<String, Integer> cantidades = new LinkedHashMap<>();
         for (String[] fila : ventas) {
             if (fila.length > 7 && (fila[0].equalsIgnoreCase(id) || fila[1].equalsIgnoreCase(id))
-                    && (!devolver || fila[2].equals("CONFIRMADA"))) {
-                cantidades.merge(fila[5], Integer.valueOf(fila[7]), Integer::sum);
+                    && (!devolver || fila[2].equalsIgnoreCase("CONFIRMADA"))) {
+                if (fila[5].isBlank()) {
+                    return false;
+                }
+                try {
+                    int cantidad = Integer.parseInt(fila[7]);
+                    if (cantidad <= 0) {
+                        return false;
+                    }
+                    cantidades.merge(fila[5], cantidad, Math::addExact);
+                } catch (NumberFormatException | ArithmeticException e) {
+                    return false;
+                }
             }
         }
         for (Map.Entry<String, Integer> linea : cantidades.entrySet()) {
@@ -493,18 +722,28 @@ public class Vendedor extends Empleado {
             if (producto == null) {
                 return false;
             }
-            int stock = Integer.parseInt(producto[7]);
+            int stock;
+            try {
+                stock = Integer.parseInt(producto[7]);
+            } catch (NumberFormatException e) {
+                return false;
+            }
             if (!devolver && stock < linea.getValue()) {
                 return false;
             }
-            producto[7] = String.valueOf(devolver ? stock + linea.getValue() : stock - linea.getValue());
+            try {
+                producto[7] = String.valueOf(devolver
+                        ? Math.addExact(stock, linea.getValue()) : stock - linea.getValue());
+            } catch (ArithmeticException e) {
+                return false;
+            }
         }
         return !cantidades.isEmpty() && motorCSV.escribirCSV(ruta(ArchivosCSV.INVENTARIO), inventario, false);
     }
 
     private String[] buscarFila(List<String[]> filas, String idProducto) {
         for (int i = 1; i < filas.size(); i++) {
-            if (filas.get(i).length > 7 && filas.get(i)[0].equals(idProducto)) {
+            if (filas.get(i).length > 7 && filas.get(i)[0].equalsIgnoreCase(idProducto)) {
                 return filas.get(i);
             }
         }
@@ -624,7 +863,7 @@ public class Vendedor extends Empleado {
         return extendido.length - 1;
     }
 
-    private String texto(String[] fila, int indice) {
+    private static String texto(String[] fila, int indice) {
         return fila.length > indice && fila[indice] != null ? fila[indice] : "";
     }
 

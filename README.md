@@ -11,7 +11,7 @@ en archivos CSV dentro de `data/`.
 - Consulta de inventario y alerta visual para productos con cinco unidades o menos.
 - Alta de productos en almacén con validaciones inmediatas, mensajes específicos por campo y sugerencias de categorías existentes.
 - Registro e importación de entradas de almacén.
-- Búsqueda de productos, carrito, proformas, ventas, anulaciones y garantías.
+- Búsqueda de productos, carrito, proformas, ventas, anulaciones por CI con listado de compras y plazo de devolución de siete días para ventas confirmadas, y garantías.
 - Validación de datos del cliente en ventas, exigiendo nombre y apellido, CI y teléfono válidos.
 - Cobro en efectivo con registro del monto recibido, vuelto y ventas por cajero; el administrador asigna, repone y concilia fondos de cambio individuales.
 - Exportación de resúmenes e informes de texto desde las pantallas correspondientes.

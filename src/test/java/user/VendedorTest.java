@@ -3,6 +3,7 @@ package user;
 import java.nio.file.Path;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import models.CompraCliente;
 import models.Producto;
 import services.MotorCSV;
 import services.CajaVendedor;
@@ -854,6 +856,68 @@ class VendedorTest {
         String idVenta = ventas.get(1)[0];
         vendedor.eliminarVenta(idVenta);
         assertEquals("ANULADA", csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).get(1)[2]);
+    }
+
+    @Test
+    @DisplayName("Buscar compras por CI agrupa las líneas de una orden")
+    void buscarComprasPorCiAgrupaLineasDeUnaOrden() {
+        Vendedor vendedor = vendedor();
+        MotorCSV csv = new MotorCSV(directorio);
+        csv.agregarFila(csv.rutaDatos("inventario.csv").toString(),
+                new String[]{"P2", "Producto 2", "Marca", "Cat", "desc", "100", "130", "10"});
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", CI_VALIDA,
+                TELEFONO_VALIDO, Map.of("P1", 1, "P2", 1));
+        assertTrue(vendedor.confirmarVenta(orden));
+
+        List<CompraCliente> compras = vendedor.buscarComprasCliente(CI_VALIDA);
+
+        assertEquals(1, compras.size());
+        assertEquals(2, compras.get(0).getLineas());
+        assertEquals(new BigDecimal("260.00"), compras.get(0).getTotal());
+        assertTrue(compras.get(0).isDentroPlazo());
+        assertTrue(compras.get(0).isAnulable());
+    }
+
+    @Test
+    @DisplayName("Una compra de hace ocho días aparece fuera del plazo y no se puede anular")
+    void compraFueraDelPlazoNoSePuedeAnular() {
+        Vendedor vendedor = vendedor();
+        MotorCSV csv = new MotorCSV(directorio);
+        String fecha = LocalDateTime.now().minusDays(8).toString();
+        csv.escribirCSV(csv.rutaDatos("ventas.csv").toString(), List.of(
+                new String[]{"idVenta", "idOrden", "estado", "ciCliente", "nombreCliente",
+                        "idProducto", "nombreProducto", "cantidad", "precioUnitario", "total",
+                        "fechaVenta", "ciEmpleado", "idCliente", "telefonoCliente", "idGarantia"},
+                new String[]{"VEN-VIEJA", "ORD-VIEJA", "CONFIRMADA", CI_VALIDA, "Cliente Ejemplo",
+                        "P1", "Producto", "1", "130", "130", fecha, "CI-VEN", "", "", ""}));
+
+        List<CompraCliente> compras = vendedor.buscarComprasCliente(CI_VALIDA);
+
+        assertEquals(1, compras.size());
+        assertFalse(compras.get(0).isDentroPlazo());
+        assertFalse(compras.get(0).isAnulable());
+        assertFalse(vendedor.eliminarVenta("ORD-VIEJA"));
+        assertEquals("CONFIRMADA", csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).get(1)[2]);
+        assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
+    }
+
+    @Test
+    @DisplayName("Buscar compras por CI encuentra ventas con idCliente aunque la CI esté vacía")
+    void buscarComprasPorCiEncuentraVentaConIdCliente() {
+        Vendedor vendedor = vendedor();
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", CI_VALIDA,
+                TELEFONO_VALIDO, Map.of("P1", 1));
+        assertTrue(vendedor.confirmarVenta(orden));
+
+        MotorCSV csv = new MotorCSV(directorio);
+        List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
+        ventas.get(1)[3] = "";
+        csv.escribirCSV(csv.rutaDatos("ventas.csv").toString(), ventas, false);
+
+        List<CompraCliente> compras = vendedor.buscarComprasCliente(CI_VALIDA);
+
+        assertEquals(1, compras.size());
+        assertEquals(orden, compras.get(0).getReferencia());
     }
 
     @Test
