@@ -68,14 +68,14 @@ class VendedorTest {
     @DisplayName("Una venta confirmada devuelve true")
     void venderProductoConfirmadoDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        assertTrue(vendedor.venderProducto("P1", "Cliente", 1));
+        assertTrue(vendedor.venderProducto("P1", "Cliente Ejemplo", 1));
     }
 
     @Test
     @DisplayName("Una venta confirmada descuenta el stock del producto")
     void venderProductoConfirmadoDescuentaStock() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         assertEquals(9, vendedor.buscarEnInventario("P1").getStock());
     }
 
@@ -83,7 +83,7 @@ class VendedorTest {
     @DisplayName("Una venta confirmada registra el estado como confirmada")
     void venderProductoConfirmadoRegistraEstadoConfirmada() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         assertEquals("CONFIRMADA", ventas.get(1)[2]);
@@ -93,17 +93,17 @@ class VendedorTest {
     @DisplayName("Una venta confirmada registra el nombre del cliente")
     void venderProductoConfirmadoRegistraNombreCliente() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
-        assertEquals("Cliente", ventas.get(1)[4]);
+        assertEquals("Cliente Ejemplo", ventas.get(1)[4]);
     }
 
     @Test
     @DisplayName("Una venta confirmada agrega el cliente al archivo de clientes")
     void venderProductoConfirmadoAgregaCliente() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> clientes = csv.leerCSV(csv.rutaDatos("clientes.csv").toString());
         assertEquals(2, clientes.size());
@@ -113,7 +113,7 @@ class VendedorTest {
     @DisplayName("Una venta confirmada vincula el cliente con la venta")
     void venderProductoConfirmadoVinculaClienteConVenta() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> clientes = csv.leerCSV(csv.rutaDatos("clientes.csv").toString());
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
@@ -124,17 +124,17 @@ class VendedorTest {
     @DisplayName("Una venta confirmada registra el nombre del cliente en el CSV")
     void venderProductoConfirmadoRegistraNombreClienteEnCSV() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> clientes = csv.leerCSV(csv.rutaDatos("clientes.csv").toString());
-        assertEquals("Cliente", clientes.get(1)[1]);
+        assertEquals("Cliente Ejemplo", clientes.get(1)[1]);
     }
 
     @Test
     @DisplayName("Generar una orden de venta no devuelve nulo")
     void generarOrdenDeVentaNoEsNulo() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         assertNotNull(orden);
     }
 
@@ -142,7 +142,7 @@ class VendedorTest {
     @DisplayName("Una proforma no descuenta el stock del producto")
     void proformaNoDescuentaStock() {
         Vendedor vendedor = vendedor();
-        vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
     }
 
@@ -150,7 +150,7 @@ class VendedorTest {
     @DisplayName("Una proforma no agrega clientes al archivo de clientes")
     void proformaNoAgregaClientesAlCSV() {
         Vendedor vendedor = vendedor();
-        vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         MotorCSV csv = new MotorCSV(directorio);
         assertEquals(0, csv.leerCSV(csv.rutaDatos("clientes.csv").toString()).size());
     }
@@ -159,7 +159,7 @@ class VendedorTest {
     @DisplayName("Confirmar una orden de venta devuelve true")
     void confirmarOrdenDeVentaDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         assertTrue(vendedor.confirmarVenta(orden));
     }
 
@@ -167,7 +167,7 @@ class VendedorTest {
     @DisplayName("El pago insuficiente no confirma la venta ni descuenta stock")
     void pagoInsuficienteNoConfirmaNiDescuentaStock() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
 
         assertFalse(vendedor.confirmarVenta(orden, new BigDecimal("129.99")));
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
@@ -180,7 +180,7 @@ class VendedorTest {
         Vendedor vendedor = vendedor();
         CajaVendedor caja = new CajaVendedor(new MotorCSV(directorio));
         assertTrue(caja.registrarAsignacion("CI-ADM", vendedor.getCi(), new BigDecimal("50.00")));
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
 
         assertTrue(vendedor.confirmarVenta(orden, new BigDecimal("140.00")));
 
@@ -201,7 +201,7 @@ class VendedorTest {
         Vendedor vendedor = vendedor();
         CajaVendedor caja = new CajaVendedor(new MotorCSV(directorio));
         assertTrue(caja.registrarAsignacion("CI-ADM", vendedor.getCi(), new BigDecimal("5.00")));
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
 
         assertFalse(vendedor.confirmarVenta(orden, new BigDecimal("140.00")));
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
@@ -213,8 +213,8 @@ class VendedorTest {
     void totalVentasConfirmadasEsIndividualYExcluyeAnuladas() {
         Vendedor primero = vendedor();
         Vendedor segundo = new Vendedor("CI-OTRO", "Otro", "pw", directorio);
-        String ordenPrimero = primero.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
-        String ordenSegundo = segundo.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String ordenPrimero = primero.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
+        String ordenSegundo = segundo.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
         assertTrue(primero.confirmarVenta(ordenPrimero));
         assertTrue(segundo.confirmarVenta(ordenSegundo));
 
@@ -229,7 +229,7 @@ class VendedorTest {
     @DisplayName("Confirmar una orden de venta descuenta el stock")
     void confirmarOrdenDeVentaDescuentaStock() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         vendedor.confirmarVenta(orden);
         assertEquals(8, vendedor.buscarEnInventario("P1").getStock());
     }
@@ -238,7 +238,7 @@ class VendedorTest {
     @DisplayName("Confirmar la misma orden de venta dos veces devuelve false")
     void confirmarOrdenDeVentaDosVecesDevuelveFalse() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         vendedor.confirmarVenta(orden);
         assertFalse(vendedor.confirmarVenta(orden));
     }
@@ -247,7 +247,7 @@ class VendedorTest {
     @DisplayName("Confirmar una orden de venta agrega clientes al archivo de clientes")
     void confirmarOrdenDeVentaAgregaClientesAlCSV() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         vendedor.confirmarVenta(orden);
         MotorCSV csv = new MotorCSV(directorio);
         assertEquals(2, csv.leerCSV(csv.rutaDatos("clientes.csv").toString()).size());
@@ -257,23 +257,23 @@ class VendedorTest {
     @DisplayName("Vender un producto a un cliente nuevo devuelve true")
     void venderProductoClienteNuevoDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        assertTrue(vendedor.venderProducto("P1", "Cliente", 1));
+        assertTrue(vendedor.venderProducto("P1", "Cliente Ejemplo", 1));
     }
 
     @Test
     @DisplayName("Vender un producto a un cliente con nombre diferente devuelve true")
     void venderProductoClienteNombreDiferenteDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
-        assertTrue(vendedor.venderProducto("P1", "cliente", 1));
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
+        assertTrue(vendedor.venderProducto("P1", "Otro Cliente", 1));
     }
 
     @Test
     @DisplayName("Vender a dos clientes registra dos filas en el archivo de clientes")
     void venderAClientesRegistraDosFilasEnClientesCSV() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
-        vendedor.venderProducto("P1", "cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
+        vendedor.venderProducto("P1", "Otro Cliente", 1);
         MotorCSV csv = new MotorCSV(directorio);
         assertEquals(2, csv.leerCSV(csv.rutaDatos("clientes.csv").toString()).size());
     }
@@ -282,8 +282,8 @@ class VendedorTest {
     @DisplayName("Vender a dos clientes vincula ambas ventas con el mismo id de cliente")
     void venderAClientesVinculaConMismoIdCliente() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
-        vendedor.venderProducto("P1", "cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
+        vendedor.venderProducto("P1", "Otro Cliente", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         assertEquals(ventas.get(1)[3], ventas.get(2)[3]);
@@ -649,21 +649,21 @@ class VendedorTest {
     @DisplayName("Vender cantidad cero devuelve false")
     void venderCantidadCeroDevuelveFalse() {
         Vendedor vendedor = vendedor();
-        assertFalse(vendedor.venderProducto("P1", "Cliente", 0));
+        assertFalse(vendedor.venderProducto("P1", "Cliente Ejemplo", 0));
     }
 
     @Test
     @DisplayName("Vender cantidad negativa devuelve false")
     void venderCantidadNegativaDevuelveFalse() {
         Vendedor vendedor = vendedor();
-        assertFalse(vendedor.venderProducto("P1", "Cliente", -1));
+        assertFalse(vendedor.venderProducto("P1", "Cliente Ejemplo", -1));
     }
 
     @Test
     @DisplayName("Vender cantidad superior al stock devuelve false")
     void venderCantidadSuperiorAlStockDevuelveFalse() {
         Vendedor vendedor = vendedor();
-        assertFalse(vendedor.venderProducto("P1", "Cliente", 11));
+        assertFalse(vendedor.venderProducto("P1", "Cliente Ejemplo", 11));
     }
 
     @Test
@@ -673,7 +673,7 @@ class VendedorTest {
         MotorCSV csv = new MotorCSV(directorio);
         csv.escribirCSV(csv.rutaDatos("caja.csv").toString(), List.of(
                 new String[]{"estado", "fechaApertura"}, new String[]{"CERRADA", "2026-10-06"}));
-        assertFalse(vendedor.venderProducto("P1", "Cliente", 1));
+        assertFalse(vendedor.venderProducto("P1", "Cliente Ejemplo", 1));
     }
 
     @Test
@@ -683,7 +683,7 @@ class VendedorTest {
         MotorCSV csv = new MotorCSV(directorio);
         csv.escribirCSV(csv.rutaDatos("caja.csv").toString(), List.of(
                 new String[]{"estado", "fechaApertura"}, new String[]{"CERRADA", "2026-10-06"}));
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         assertNotNull(orden);
     }
 
@@ -694,7 +694,7 @@ class VendedorTest {
         MotorCSV csv = new MotorCSV(directorio);
         csv.escribirCSV(csv.rutaDatos("caja.csv").toString(), List.of(
                 new String[]{"estado", "fechaApertura"}, new String[]{"CERRADA", "2026-10-06"}));
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         assertFalse(vendedor.confirmarVenta(orden));
     }
 
@@ -705,7 +705,7 @@ class VendedorTest {
         MotorCSV csv = new MotorCSV(directorio);
         csv.escribirCSV(csv.rutaDatos("caja.csv").toString(), List.of(
                 new String[]{"estado", "fechaApertura"}, new String[]{"CERRADA", "2026-10-06"}));
-        vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
+        vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 2));
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
     }
 
@@ -717,7 +717,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
-                new String[]{"EXT-1", "Cliente", "P1", "3", "12345678", "70123456"}));
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "3", "12345678", "70123456"}));
         assertTrue(vendedor.ingresarOrdenDesdeArchivo(ruta));
     }
 
@@ -729,7 +729,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
-                new String[]{"EXT-1", "Cliente", "P1", "3", "12345678", "70123456"}));
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "3", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
     }
@@ -742,7 +742,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
-                new String[]{"EXT-1", "Cliente", "P1", "3", "12345678", "70123456"}));
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "3", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         assertTrue(csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).get(1)[2].equals("PROFORMA"));
     }
@@ -758,7 +758,7 @@ class VendedorTest {
     @DisplayName("Anular una proforma devuelve true")
     void anularProformaDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
         assertTrue(vendedor.eliminarVenta(orden));
     }
 
@@ -766,7 +766,7 @@ class VendedorTest {
     @DisplayName("No se puede confirmar una orden anulada")
     void noSeConfirmaOrdenAnulada() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 1));
         vendedor.eliminarVenta(orden);
         assertFalse(vendedor.confirmarVenta(orden));
     }
@@ -775,14 +775,14 @@ class VendedorTest {
     @DisplayName("Vender dos unidades de un producto devuelve true")
     void venderDosUnidadesDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        assertTrue(vendedor.venderProducto("P1", "Cliente", 2));
+        assertTrue(vendedor.venderProducto("P1", "Cliente Ejemplo", 2));
     }
 
     @Test
     @DisplayName("Vender dos unidades descuenta el stock")
     void venderDosUnidadesDescuentaStock() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 2);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 2);
         assertEquals(8, vendedor.buscarEnInventario("P1").getStock());
     }
 
@@ -790,7 +790,7 @@ class VendedorTest {
     @DisplayName("Anular una venta confirmada devuelve true")
     void anularVentaConfirmadaDevuelveTrue() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 2);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 2);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         String idVenta = ventas.get(1)[0];
@@ -801,7 +801,7 @@ class VendedorTest {
     @DisplayName("Anular una venta confirmada restaura el stock")
     void anularVentaConfirmadaRestauraStock() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 2);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 2);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         String idVenta = ventas.get(1)[0];
@@ -813,7 +813,7 @@ class VendedorTest {
     @DisplayName("Anular una compra acepta el ID con espacios y distintas mayúsculas")
     void anularVentaAceptaIdConEspaciosYMayusculasDistintas() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 2);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 2);
         MotorCSV csv = new MotorCSV(directorio);
         String idVenta = csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).get(1)[0];
 
@@ -825,7 +825,7 @@ class VendedorTest {
     @DisplayName("Anular dos veces la misma venta devuelve false")
     void anularDosVecesLaMismaVentaDevuelveFalse() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 2);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 2);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         String idVenta = ventas.get(1)[0];
@@ -837,7 +837,7 @@ class VendedorTest {
     @DisplayName("Una venta anulada tiene estado anulada")
     void ventaAnuladaTieneEstadoAnulada() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 2);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 2);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         String idVenta = ventas.get(1)[0];
@@ -853,8 +853,8 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-invalidas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
-                new String[]{"EXT-1", "Cliente", "P1", "1", "12345678", "70123456"},
-                new String[]{"EXT-2", "Cliente", "NO-EXISTE", "1", "12345678", "70123456"}));
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "1", "12345678", "70123456"},
+                new String[]{"EXT-2", "Cliente Ejemplo", "NO-EXISTE", "1", "12345678", "70123456"}));
         assertFalse(vendedor.ingresarOrdenDesdeArchivo(ruta));
     }
 
@@ -866,8 +866,8 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-invalidas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
-                new String[]{"EXT-1", "Cliente", "P1", "1", "12345678", "70123456"},
-                new String[]{"EXT-2", "Cliente", "NO-EXISTE", "1", "12345678", "70123456"}));
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "1", "12345678", "70123456"},
+                new String[]{"EXT-2", "Cliente Ejemplo", "NO-EXISTE", "1", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         assertEquals(0, csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).size());
     }
@@ -880,8 +880,8 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-invalidas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
-                new String[]{"EXT-1", "Cliente", "P1", "1", "12345678", "70123456"},
-                new String[]{"EXT-2", "Cliente", "NO-EXISTE", "1", "12345678", "70123456"}));
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "1", "12345678", "70123456"},
+                new String[]{"EXT-2", "Cliente Ejemplo", "NO-EXISTE", "1", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
     }
@@ -894,7 +894,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-reordenadas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"cantidad", "idProducto", "nombreCliente", "idOrden", "ciCliente", "telefonoCliente"},
-                new String[]{"2", "P1", "Cliente", "EXT-REORDENADA", "12345678", "70123456"}));
+                new String[]{"2", "P1", "Cliente Ejemplo", "EXT-REORDENADA", "12345678", "70123456"}));
         assertTrue(vendedor.ingresarOrdenDesdeArchivo(ruta));
     }
 
@@ -906,7 +906,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-reordenadas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"cantidad", "idProducto", "nombreCliente", "idOrden", "ciCliente", "telefonoCliente"},
-                new String[]{"2", "P1", "Cliente", "EXT-REORDENADA", "12345678", "70123456"}));
+                new String[]{"2", "P1", "Cliente Ejemplo", "EXT-REORDENADA", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         assertTrue(ventas.get(1)[1].startsWith("ORD-"));
@@ -920,7 +920,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-reordenadas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"cantidad", "idProducto", "nombreCliente", "idOrden", "ciCliente", "telefonoCliente"},
-                new String[]{"2", "P1", "Cliente", "EXT-REORDENADA", "12345678", "70123456"}));
+                new String[]{"2", "P1", "Cliente Ejemplo", "EXT-REORDENADA", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         assertEquals("PROFORMA", ventas.get(1)[2]);
@@ -934,7 +934,7 @@ class VendedorTest {
         String ruta = directorio.resolve("ordenes-reordenadas.csv").toString();
         csv.escribirCSV(ruta, List.of(
                 new String[]{"cantidad", "idProducto", "nombreCliente", "idOrden", "ciCliente", "telefonoCliente"},
-                new String[]{"2", "P1", "Cliente", "EXT-REORDENADA", "12345678", "70123456"}));
+                new String[]{"2", "P1", "Cliente Ejemplo", "EXT-REORDENADA", "12345678", "70123456"}));
         vendedor.ingresarOrdenDesdeArchivo(ruta);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         assertEquals("2", ventas.get(1)[7]);
@@ -944,7 +944,7 @@ class VendedorTest {
     @DisplayName("Generar orden con stock insuficiente devuelve nulo")
     void generarOrdenStockInsuficienteDevuelveNulo() {
         Vendedor vendedor = vendedor();
-        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 11));
+        String orden = vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 11));
         assertNull(orden);
     }
 
@@ -952,7 +952,7 @@ class VendedorTest {
     @DisplayName("Orden con stock insuficiente no crea ventas")
     void ordenStockInsuficienteNoCreaVentas() {
         Vendedor vendedor = vendedor();
-        vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 11));
+        vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 11));
         MotorCSV csv = new MotorCSV(directorio);
         assertTrue(csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).isEmpty());
     }
@@ -961,7 +961,7 @@ class VendedorTest {
     @DisplayName("Orden con stock insuficiente no modifica el inventario")
     void ordenStockInsuficienteNoModificaInventario() {
         Vendedor vendedor = vendedor();
-        vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 11));
+        vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of("P1", 11));
         assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
     }
 
@@ -1012,21 +1012,21 @@ class VendedorTest {
     @Test
     @DisplayName("La factura incluye el nombre del cliente")
     void facturaIncluyeNombreCliente() {
-        String factura = vendedor().generarFactura("ORD-1", "Cliente", List.of("Producto x2 | 20.00"));
-        assertTrue(factura.contains("Cliente"));
+        String factura = vendedor().generarFactura("ORD-1", "Cliente Ejemplo", List.of("Producto x2 | 20.00"));
+        assertTrue(factura.contains("Cliente Ejemplo"));
     }
 
     @Test
     @DisplayName("La factura incluye el detalle del producto")
     void facturaIncluyeDetalleProducto() {
-        String factura = vendedor().generarFactura("ORD-1", "Cliente", List.of("Producto x2 | 20.00"));
+        String factura = vendedor().generarFactura("ORD-1", "Cliente Ejemplo", List.of("Producto x2 | 20.00"));
         assertTrue(factura.contains("Producto x2"));
     }
 
     @Test
     @DisplayName("La factura incluye el precio del producto")
     void facturaIncluyePrecioProducto() {
-        String factura = vendedor().generarFactura("ORD-1", "Cliente", List.of("Producto x2 | 20.00"));
+        String factura = vendedor().generarFactura("ORD-1", "Cliente Ejemplo", List.of("Producto x2 | 20.00"));
         assertTrue(factura.contains("20.00"));
     }
 
@@ -1092,7 +1092,7 @@ class VendedorTest {
     @DisplayName("Vender un producto inexistente devuelve false")
     public void venderProductoInexistenteDevuelveFalse() {
         Vendedor vendedor = vendedor();
-        assertFalse(vendedor.venderProducto("NO-EXISTE", "Cliente", 1));
+        assertFalse(vendedor.venderProducto("NO-EXISTE", "Cliente Ejemplo", 1));
     }
 
     @Test
@@ -1113,7 +1113,7 @@ class VendedorTest {
     @DisplayName("Generar orden de venta con mapa de productos vacio devuelve nulo")
     public void generarOrdenDeVentaConProductosVaciosDevuelveNulo() {
         Vendedor vendedor = vendedor();
-        assertNull(vendedor.generarOrdenDeVenta("Cliente", Map.of()));
+        assertNull(vendedor.generarOrdenDeVenta("Cliente Ejemplo", Map.of()));
     }
 
     @Test
@@ -1130,6 +1130,14 @@ class VendedorTest {
         Vendedor vendedor = vendedor();
         assertNull(vendedor.generarOrdenDeVenta(
                 NOMBRE_NUMERICO, CI_VALIDA, TELEFONO_VALIDO, Map.of("P1", 1)));
+    }
+
+    @Test
+    @DisplayName("Rechaza una venta con un solo nombre")
+    public void rechazaVentaConUnSoloNombre() {
+        Vendedor vendedor = vendedor();
+        assertNull(vendedor.generarOrdenDeVenta(
+                "Ana", CI_VALIDA, TELEFONO_VALIDO, Map.of("P1", 1)));
     }
 
     @Test
@@ -1168,7 +1176,7 @@ class VendedorTest {
     @DisplayName("Una venta confirmada desde el flujo simple no tiene columnas vacias")
     public void ventaConfirmadaDesdeFlujoSimpleNoTieneColumnasVacias() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
         assertFalse(Arrays.stream(ventas.get(1)).anyMatch(String::isBlank));
@@ -1189,7 +1197,7 @@ class VendedorTest {
     @DisplayName("Un cliente registrado desde el flujo simple no tiene columnas vacias")
     public void clienteRegistradoDesdeFlujoSimpleNoTieneColumnasVacias() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         MotorCSV csv = new MotorCSV(directorio);
         List<String[]> clientes = csv.leerCSV(csv.rutaDatos("clientes.csv").toString());
         assertFalse(Arrays.stream(clientes.get(1)).anyMatch(String::isBlank));
@@ -1216,6 +1224,18 @@ class VendedorTest {
         csv.escribirCSV(ruta, List.of(
                 new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad"},
                 new String[]{"EXT-1", NOMBRE_INVALIDO, "P1", "1"}));
+        assertFalse(vendedor.ingresarOrdenDesdeArchivo(ruta));
+    }
+
+    @Test
+    @DisplayName("Rechaza importar una orden con un solo nombre de cliente")
+    public void rechazaImportacionDeOrdenConUnSoloNombre() {
+        Vendedor vendedor = vendedor();
+        MotorCSV csv = new MotorCSV(directorio);
+        String ruta = directorio.resolve("orden-nombre-incompleto.csv").toString();
+        csv.escribirCSV(ruta, List.of(
+                new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
+                new String[]{"EXT-1", "Ana", "P1", "1", CI_VALIDA, TELEFONO_VALIDO}));
         assertFalse(vendedor.ingresarOrdenDesdeArchivo(ruta));
     }
 

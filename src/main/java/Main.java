@@ -243,8 +243,8 @@ public class Main {
             System.out.println("El nombre del cliente no puede estar vacio.");
             return;
         }
-        if (!ValidadorDatos.textoValido(cliente)) {
-            System.out.println("El nombre del cliente es obligatorio.");
+        if (!ValidadorDatos.nombreCompletoClienteValido(cliente)) {
+            System.out.println("Ingrese al menos dos palabras válidas: nombre y apellido.");
             return;
         }
         Map<String, Integer> productos = new LinkedHashMap<>();

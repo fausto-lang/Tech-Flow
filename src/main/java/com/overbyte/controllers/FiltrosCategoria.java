@@ -1,6 +1,8 @@
 package com.overbyte.controllers;
 
 import javafx.scene.control.ComboBox;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -36,7 +38,39 @@ final class FiltrosCategoria {
         configurar(combo, false);
         combo.setEditable(true);
         combo.setPromptText("Selecciona o escribe una categoría");
+        habilitarSugerencias(combo);
         return combo;
+    }
+
+    private static void habilitarSugerencias(ComboBox<String> combo) {
+        List<String> categorias = new ArrayList<>(combo.getItems());
+        combo.getEditor().addEventHandler(KeyEvent.KEY_RELEASED, event -> {
+            KeyCode tecla = event.getCode();
+            if (tecla.isNavigationKey() || tecla == KeyCode.ENTER
+                    || tecla == KeyCode.ESCAPE || tecla == KeyCode.TAB) {
+                return;
+            }
+
+            String texto = combo.getEditor().getText();
+            int posicionCursor = combo.getEditor().getCaretPosition();
+            List<String> sugerencias = sugerenciasDe(categorias, texto);
+            combo.getItems().setAll(sugerencias);
+            combo.getEditor().setText(texto);
+            combo.getEditor().positionCaret(Math.min(posicionCursor, texto.length()));
+            if (sugerencias.isEmpty()) {
+                combo.hide();
+            } else {
+                combo.show();
+            }
+        });
+    }
+
+    static List<String> sugerenciasDe(List<String> categorias, String consulta) {
+        String textoNormalizado = normalizar(consulta);
+        return categorias.stream()
+                .filter(categoria -> textoNormalizado.isEmpty()
+                        || normalizar(categoria).contains(textoNormalizado))
+                .toList();
     }
 
     /** Rellena un ComboBox ya creado (por ejemplo, uno inyectado vía FXML) con "Todas" + categorías. */

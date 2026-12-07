@@ -40,7 +40,7 @@ class IntegridadCSVTest {
     @DisplayName("Una venta confirmada no tiene columnas vacias")
     public void ventaConfirmadaNoTieneColumnasVacias() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         List<String[]> ventas = csv().leerCSV(csv().rutaDatos("ventas.csv").toString());
         assertFalse(Arrays.stream(ventas.get(1)).anyMatch(String::isBlank));
     }
@@ -58,7 +58,7 @@ class IntegridadCSVTest {
     @DisplayName("Un cliente registrado no tiene columnas vacias")
     public void clienteNoTieneColumnasVacias() {
         Vendedor vendedor = vendedor();
-        vendedor.venderProducto("P1", "Cliente", 1);
+        vendedor.venderProducto("P1", "Cliente Ejemplo", 1);
         List<String[]> clientes = csv().leerCSV(csv().rutaDatos("clientes.csv").toString());
         assertFalse(Arrays.stream(clientes.get(1)).anyMatch(String::isBlank));
     }

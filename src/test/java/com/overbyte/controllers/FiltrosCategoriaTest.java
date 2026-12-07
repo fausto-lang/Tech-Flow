@@ -71,6 +71,20 @@ class FiltrosCategoriaTest {
     }
 
     @Test
+    @DisplayName("sugerenciasDe encuentra coincidencias parciales ignorando mayusculas y tildes")
+    void sugerenciasDeEncuentraCoincidenciasParciales() {
+        assertEquals(List.of("Cámaras"),
+                FiltrosCategoria.sugerenciasDe(List.of("Audio", "Cámaras", "Periféricos"), "cam"));
+    }
+
+    @Test
+    @DisplayName("sugerenciasDe devuelve todas las categorias si la consulta esta vacia")
+    void sugerenciasDeConsultaVaciaDevuelveTodas() {
+        List<String> categorias = List.of("Audio", "Cámaras");
+        assertEquals(categorias, FiltrosCategoria.sugerenciasDe(categorias, ""));
+    }
+
+    @Test
     @DisplayName("categoriasDe extrae los valores distintos sin repetir variantes")
     void categoriasDeExtraeDistintosSinVariantes() {
         assertEquals(3, FiltrosCategoria.categoriasDe(inventario()).size());

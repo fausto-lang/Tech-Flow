@@ -90,11 +90,14 @@ styleClass="main-window vendedor-window">
                 </VBox>
                 <VBox spacing="8" styleClass="comprador-panel">
                     <Label text="Nombre del cliente" styleClass="etiqueta"/>
-                    <TextField fx:id="campoCliente" promptText="Nombre obligatorio del comprador" styleClass="campo"/>
+                    <TextField fx:id="campoCliente" promptText="Nombre y apellido" styleClass="campo"/>
+                    <Label fx:id="estadoCliente" wrapText="true"/>
                     <Label text="CI del cliente" styleClass="etiqueta"/>
                     <TextField fx:id="campoCiCliente" promptText="CI obligatorio del comprador" styleClass="campo"/>
+                    <Label fx:id="estadoCiCliente" wrapText="true"/>
                     <Label text="Teléfono del cliente" styleClass="etiqueta"/>
                     <TextField fx:id="campoTelefonoCliente" promptText="Teléfono obligatorio del comprador" styleClass="campo"/>
+                    <Label fx:id="estadoTelefonoCliente" wrapText="true"/>
                 </VBox>
                 <Label text="Productos seleccionados" styleClass="venta-subtitulo"/>
                 <ScrollPane fx:id="scrollCarrito" styleClass="rejilla lista-carrito" fitToWidth="true"

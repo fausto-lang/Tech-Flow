@@ -212,7 +212,7 @@ class MainTest {
     @Test
     @DisplayName("rechaza una cantidad invalida al crear una venta")
     void cantidadInvalidaEnVenta() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nP-INEXISTENTE\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nP-INEXISTENTE\n0\n0\n0\n");
         assertSalidaContiene("No se encontro el producto.");
     }
 
@@ -323,14 +323,14 @@ class MainTest {
     @Test
     @DisplayName("una cantidad cero no entra al carrito")
     void cantidadCeroEnCarrito() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n0\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n0\n0\n0\n0\n");
         assertSalidaContiene("Cantidad invalida o superior al stock disponible");
     }
 
     @Test
     @DisplayName("una cantidad superior al stock no entra al carrito")
     void cantidadSuperiorAlStock() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n6\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n6\n0\n0\n0\n");
         assertSalidaContiene("Cantidad invalida o superior al stock disponible");
     }
 
@@ -407,7 +407,7 @@ class MainTest {
     @Test
     @DisplayName("un telefono sin digitos suficientes no confirma una venta")
     void telefonoSinDigitosSuficientes() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n2\nCI-EDGE\nabc\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n2\nCI-EDGE\nabc\n0\n0\n");
         assertSalidaContiene("CI y telefono son obligatorios");
     }
 
@@ -501,21 +501,21 @@ class MainTest {
     @Test
     @DisplayName("no permite cambiar cantidad de un producto que no esta en el carrito")
     void cambiarProductoFueraDelCarrito() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n5\nProd-01\n2\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n5\nProd-01\n2\n0\n0\n0\n");
         assertSalidaContiene("Ese producto no esta en el carrito.");
     }
 
     @Test
     @DisplayName("no permite eliminar un producto que no esta en el carrito")
     void eliminarProductoFueraDelCarrito() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n4\nProd-01\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n4\nProd-01\n0\n0\n0\n");
         assertSalidaContiene("Ese producto no esta en el carrito.");
     }
 
     @Test
     @DisplayName("genera una proforma con la cantidad minima valida")
     void proformaCantidadMinima() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n3\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n3\n0\n0\n");
         assertSalidaContiene("=== PROFORMA ===", "Total cotizado:");
     }
 
@@ -581,14 +581,14 @@ class MainTest {
     @Test
     @DisplayName("el carrito informa cuando el producto no existe")
     void mensajeProductoInexistenteEsClaro() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nNO-EXISTE\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nNO-EXISTE\n0\n0\n0\n");
         assertSalidaContiene("No se encontro el producto.");
     }
 
     @Test
     @DisplayName("el carrito informa cuando la cantidad no es valida")
     void mensajeCantidadInvalidaEsClaro() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n0\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n0\n0\n0\n0\n");
         assertSalidaContiene("Cantidad invalida o superior al stock disponible; no se modifico el carrito.");
     }
 
@@ -652,7 +652,7 @@ class MainTest {
     @Test
     @DisplayName("el error de carrito fuera de rango no expone una traza tecnica")
     void mensajeCarritoNoExponeTraza() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n999999999999999999999\n0\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n999999999999999999999\n0\n0\n0\n");
         assertSalidaContiene("Ingrese un numero entero.");
         assertSalidaNoContiene("NumberFormatException", "Exception", "java.");
     }
@@ -761,14 +761,14 @@ class MainTest {
     @Test
     @DisplayName("rechaza un telefono con mas de quince digitos")
     void telefonoDemasiadoLargo() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n2\nCI-LARGO\n1234567890123456\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n2\nCI-LARGO\n1234567890123456\n0\n0\n");
         assertSalidaContiene("CI y telefono son obligatorios");
     }
 
     @Test
     @DisplayName("rechaza un CI de cliente compuesto solo por espacios")
     void clienteCiSoloEspacios() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n2\n   \n12345678\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n2\n   \n12345678\n0\n0\n");
         assertSalidaContiene("CI y telefono son obligatorios");
     }
 
@@ -776,20 +776,27 @@ class MainTest {
     @DisplayName("rechaza una venta con nombre de cliente numerico")
     void clienteNombreNumerico() {
         ejecutar("2\nVentas Demo\nventas123\n1\n123456\n0\n0\n0\n");
-        assertSalidaContiene("El nombre del cliente es obligatorio.");
+        assertSalidaContiene("Ingrese al menos dos palabras válidas: nombre y apellido.");
+    }
+
+    @Test
+    @DisplayName("rechaza un nombre de cliente de una sola palabra")
+    void clienteNombreUnaPalabra() {
+        ejecutar("2\nVentas Demo\nventas123\n1\nAna\n0\n0\n0\n");
+        assertSalidaContiene("Ingrese al menos dos palabras válidas: nombre y apellido.");
     }
 
     @Test
     @DisplayName("rechaza cambiar el carrito a una cantidad negativa")
     void cambiarCantidadNegativa() {
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n5\nProd-01\n-1\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n5\nProd-01\n-1\n0\n0\n");
         assertSalidaContiene("Cantidad invalida o superior al stock disponible.");
     }
 
     @Test
     @DisplayName("rechaza generar una venta con caja cerrada")
     void ventaConCajaCerrada() {
-        ejecutar("1\nadm\nuser\n2\n0\n0\n2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n2\nCI-CAJA\n12345678\n0\n0\n0\n");
+        ejecutar("1\nadm\nuser\n2\n0\n0\n2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n2\nCI-CAJA\n12345678\n0\n0\n0\n");
         assertSalidaContiene("La caja esta cerrada.");
     }
 
@@ -815,7 +822,7 @@ class MainTest {
     @DisplayName("una proforma no descuenta inventario")
     void proformaNoDescuentaStock() throws Exception {
         int stockInicial = stockDe("Prod-01");
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n3\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n3\n0\n0\n");
         assertSalidaContiene("=== PROFORMA ===");
         assertEquals(stockInicial, stockDe("Prod-01"));
     }
@@ -824,7 +831,7 @@ class MainTest {
     @DisplayName("una venta confirmada descuenta exactamente el stock vendido")
     void ventaDescuentaStock() throws Exception {
         int stockInicial = stockDe("Prod-01");
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n2\nCI-VENTA\n12345678\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n2\nCI-VENTA\n12345678\n400\n");
         assertSalidaContiene("=== FACTURA ===", "TOTAL:");
         assertEquals(stockInicial - 1, stockDe("Prod-01"));
     }
@@ -833,7 +840,7 @@ class MainTest {
     @DisplayName("una venta rechazada por stock no modifica inventario")
     void ventaRechazadaNoModificaStock() throws Exception {
         int stockInicial = stockDe("Prod-02");
-        ejecutar("2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-02\n2\n0\n0\n");
+        ejecutar("2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-02\n2\n0\n0\n");
         assertSalidaContiene("Cantidad invalida o superior al stock disponible");
         assertEquals(stockInicial, stockDe("Prod-02"));
     }
@@ -851,7 +858,7 @@ class MainTest {
     @Test
     @DisplayName("cerrar caja persiste el estado y bloquea la confirmacion de ventas")
     void cajaCerradaPersisteYBloqueaVenta() throws Exception {
-        ejecutar("1\nadm\nuser\n2\n0\n2\nVentas Demo\nventas123\n1\nCliente\n1\nProd-01\n1\n2\nCI-CERRADA\n12345678\n0\n0\n0\n");
+        ejecutar("1\nadm\nuser\n2\n0\n2\nVentas Demo\nventas123\n1\nCliente Apellido\n1\nProd-01\n1\n2\nCI-CERRADA\n12345678\n0\n0\n0\n");
         String caja = Files.readString(directorioDatos.resolve("caja.csv"), StandardCharsets.UTF_8);
         assertTrue(caja.contains("CERRADA"));
         assertSalidaContiene("La caja esta cerrada.");

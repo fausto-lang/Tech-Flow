@@ -50,7 +50,7 @@ public class Vendedor extends Empleado {
 
     /** Ejecuta una venta de una línea; el segundo argumento es el nombre del cliente. */
     public boolean venderProducto(String codigoProducto, String nombreCliente, int cantidad) {
-        if (!cajaAbierta() || !ValidadorDatos.textoValido(nombreCliente) || cantidad <= 0) {
+        if (!cajaAbierta() || !ValidadorDatos.nombreCompletoClienteValido(nombreCliente) || cantidad <= 0) {
             return false;
         }
         Map<String, Integer> productos = new LinkedHashMap<>();
@@ -67,7 +67,7 @@ public class Vendedor extends Empleado {
     /** Crea una proforma conservando los datos necesarios para identificar al cliente en la venta. */
     public String generarOrdenDeVenta(String nombreCliente, String ciCliente, String telefonoCliente,
                                       Map<String, Integer> productos) {
-        if (!ValidadorDatos.textoValido(nombreCliente)
+        if (!ValidadorDatos.nombreCompletoClienteValido(nombreCliente)
                 || !ValidadorDatos.ciValida(ciCliente)
                 || !ValidadorDatos.telefonoValido(telefonoCliente)
                 || productos == null || productos.isEmpty()) {
@@ -178,7 +178,7 @@ public class Vendedor extends Empleado {
             try {
                 int cantidad = Integer.parseInt(fila[colCantidad]);
                 if (cantidad <= 0 || fila[colCliente].isBlank() || fila[colProducto].isBlank()
-                        || !ValidadorDatos.textoValido(fila[colCliente])
+                        || !ValidadorDatos.nombreCompletoClienteValido(fila[colCliente])
                         || colCi >= fila.length || colTelefono >= fila.length
                         || !ValidadorDatos.ciValida(fila[colCi])
                         || !ValidadorDatos.telefonoValido(fila[colTelefono])) {
@@ -236,8 +236,10 @@ public class Vendedor extends Empleado {
             }
         }
         BigDecimal total = totalOrdenProforma(ventas, idOrden);
+        String nombreCliente = nombreCliente(ventas, idOrden);
         BigDecimal recibido = CajaVendedor.normalizarMonto(montoRecibido);
-        if (!encontrada || total == null || total.signum() <= 0 || recibido == null
+        if (!encontrada || !ValidadorDatos.nombreCompletoClienteValido(nombreCliente)
+                || total == null || total.signum() <= 0 || recibido == null
                 || recibido.compareTo(total) < 0
                 || cajaVendedor.tieneVentaRegistrada(idOrden)) {
             return false;
@@ -249,7 +251,6 @@ public class Vendedor extends Empleado {
         if (!actualizarStockDesdeVentas(ventas, idOrden, false)) {
             return false;
         }
-        String nombreCliente = nombreCliente(ventas, idOrden);
         String ciCliente = datoCliente(ventas, idOrden, 3);
         String telefonoCliente = datoCliente(ventas, idOrden, 13);
         String idCliente = guardarCliente(nombreCliente, ciCliente, telefonoCliente);

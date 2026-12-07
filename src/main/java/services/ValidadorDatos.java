@@ -16,6 +16,22 @@ public final class ValidadorDatos {
                 && nombre.codePoints().filter(Character::isLetter).count() >= 3;
     }
 
+    public static boolean nombreCompletoClienteValido(String nombre) {
+        if (!textoValido(nombre)) {
+            return false;
+        }
+        String[] palabras = nombre.trim().split("\\s+");
+        if (palabras.length < 2) {
+            return false;
+        }
+        for (String palabra : palabras) {
+            if (!palabra.matches("[\\p{L}\\p{M}]+(?:['.-][\\p{L}\\p{M}]+)*\\.?")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean identificadorValido(String identificador) {
         if (identificador == null) return false;
         String valor = identificador.trim();
@@ -36,6 +52,7 @@ public final class ValidadorDatos {
         if (telefono == null) return false;
         String valor = telefono.trim();
         if (valor.startsWith("+")) valor = valor.substring(1).trim();
+        if (!valor.matches("[0-9\\s()./-]+")) return false;
         String digitos = valor.replaceAll("[^0-9]", "");
         return digitos.length() >= 7 && digitos.length() <= 15;
     }

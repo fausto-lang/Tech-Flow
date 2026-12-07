@@ -42,6 +42,13 @@ public class VendedorController {
     private TextField campoTelefonoCliente;
 
     @FXML
+    private Label estadoCliente;
+    @FXML
+    private Label estadoCiCliente;
+    @FXML
+    private Label estadoTelefonoCliente;
+
+    @FXML
     private Label lblTotalCarrito;
 
     @FXML
@@ -99,6 +106,7 @@ public class VendedorController {
     @FXML
     private void initialize() {
         mostrarMensaje("");
+        inicializarValidacionesCliente();
         actualizarTotalCarrito();
         AyudasUI.animarNavegacion(navNuevaVenta);
         AyudasUI.animarNavegacion(navCarrito);
@@ -553,25 +561,98 @@ public class VendedorController {
     }
 
     private String validarNombreComprador() {
-        String nombreCliente = campoCliente.getText().trim();
-        String ciCliente = campoCiCliente.getText().trim();
-        String telefonoCliente = campoTelefonoCliente.getText().trim();
-        if (!ValidadorDatos.textoValido(nombreCliente)) {
-            mostrarMensaje("El nombre del comprador es obligatorio.");
+        actualizarEstadoNombreCliente();
+        actualizarEstadoCiCliente();
+        actualizarEstadoTelefonoCliente();
+        if (!estadoCampoValido(estadoCliente)) {
+            mostrarMensaje(estadoCliente.getText());
             campoCliente.requestFocus();
             return null;
         }
-        if (!ValidadorDatos.ciValida(ciCliente)) {
-            mostrarMensaje("El CI del comprador es obligatorio y debe tener al menos 2 caracteres alfanuméricos.");
+        if (!estadoCampoValido(estadoCiCliente)) {
+            mostrarMensaje(estadoCiCliente.getText());
             campoCiCliente.requestFocus();
             return null;
         }
-        if (!ValidadorDatos.telefonoValido(telefonoCliente)) {
-            mostrarMensaje("El teléfono del comprador es obligatorio y debe tener entre 7 y 15 dígitos.");
+        if (!estadoCampoValido(estadoTelefonoCliente)) {
+            mostrarMensaje(estadoTelefonoCliente.getText());
             campoTelefonoCliente.requestFocus();
             return null;
         }
-        return nombreCliente;
+        return campoCliente.getText().trim();
+    }
+
+    private void inicializarValidacionesCliente() {
+        actualizarEstadoNombreCliente();
+        actualizarEstadoCiCliente();
+        actualizarEstadoTelefonoCliente();
+        campoCliente.textProperty().addListener((observable, anterior, valor) -> actualizarEstadoNombreCliente());
+        campoCiCliente.textProperty().addListener((observable, anterior, valor) -> actualizarEstadoCiCliente());
+        campoTelefonoCliente.textProperty().addListener(
+                (observable, anterior, valor) -> actualizarEstadoTelefonoCliente());
+    }
+
+    private void actualizarEstadoNombreCliente() {
+        String valor = campoCliente.getText();
+        if (valor == null || valor.isBlank()) {
+            actualizarEstadoCampo(campoCliente, estadoCliente, false,
+                    "Campo obligatorio", "Campo obligatorio");
+        } else if (!ValidadorDatos.nombreCompletoClienteValido(valor)) {
+            actualizarEstadoCampo(campoCliente, estadoCliente, false,
+                    "Ingresa al menos dos palabras válidas: nombre y apellido.", "");
+        } else {
+            actualizarEstadoCampo(campoCliente, estadoCliente, true, "", "Nombre y apellido válidos");
+        }
+    }
+
+    private void actualizarEstadoCiCliente() {
+        String valor = campoCiCliente.getText();
+        if (valor == null || valor.isBlank()) {
+            actualizarEstadoCampo(campoCiCliente, estadoCiCliente, false,
+                    "Campo obligatorio", "Campo obligatorio");
+        } else if (!ValidadorDatos.ciValida(valor)) {
+            actualizarEstadoCampo(campoCiCliente, estadoCiCliente, false,
+                    "Ingresa una CI válida de 7 a 9 caracteres (letras, números o guion).", "");
+        } else {
+            actualizarEstadoCampo(campoCiCliente, estadoCiCliente, true, "", "CI válida");
+        }
+    }
+
+    private void actualizarEstadoTelefonoCliente() {
+        String valor = campoTelefonoCliente.getText();
+        if (valor == null || valor.isBlank()) {
+            actualizarEstadoCampo(campoTelefonoCliente, estadoTelefonoCliente, false,
+                    "Campo obligatorio", "Campo obligatorio");
+        } else if (!ValidadorDatos.telefonoValido(valor)) {
+            actualizarEstadoCampo(campoTelefonoCliente, estadoTelefonoCliente, false,
+                    "Ingresa un teléfono válido de 7 a 15 dígitos.", "");
+        } else {
+            actualizarEstadoCampo(campoTelefonoCliente, estadoTelefonoCliente, true, "", "Teléfono válido");
+        }
+    }
+
+    private void actualizarEstadoCampo(Region campo, Label estado, boolean valido,
+                                       String error, String pendiente) {
+        campo.getStyleClass().removeAll("campo-estado-invalido", "campo-estado-valido");
+        estado.getStyleClass().removeAll(
+                "estado-campo-error", "estado-campo-valido", "estado-campo-pendiente");
+        if (valido) {
+            campo.getStyleClass().add("campo-estado-valido");
+            estado.getStyleClass().add("estado-campo-valido");
+            estado.setText("✓ " + pendiente);
+        } else if (error.equals(pendiente)) {
+            campo.getStyleClass().add("campo-estado-invalido");
+            estado.getStyleClass().add("estado-campo-pendiente");
+            estado.setText(pendiente);
+        } else {
+            campo.getStyleClass().add("campo-estado-invalido");
+            estado.getStyleClass().add("estado-campo-error");
+            estado.setText(error);
+        }
+    }
+
+    private boolean estadoCampoValido(Label estado) {
+        return estado.getStyleClass().contains("estado-campo-valido");
     }
 
     private boolean validarStockCarrito() {

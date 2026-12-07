@@ -119,6 +119,16 @@ public class ValidadorDatosTest {
     }
 
     @Test
+    @DisplayName("El nombre del cliente requiere al menos nombre y apellido")
+    public void nombreCompletoClienteRequiereDosPalabrasValidas() {
+        assertTrue(ValidadorDatos.nombreCompletoClienteValido("Ana María Núñez"));
+        assertTrue(ValidadorDatos.nombreCompletoClienteValido("Jean-Luc O'Connor"));
+        assertFalse(ValidadorDatos.nombreCompletoClienteValido("Ana"));
+        assertFalse(ValidadorDatos.nombreCompletoClienteValido("Ana 123"));
+        assertFalse(ValidadorDatos.nombreCompletoClienteValido("   "));
+    }
+
+    @Test
     @DisplayName("Telefono valido de 7 digitos devuelve true")
     public void devuelveTrueTelefonoValido() {
         assertTrue(ValidadorDatos.telefonoValido("7123456"));
@@ -134,6 +144,7 @@ public class ValidadorDatosTest {
     @DisplayName("Telefono con letras devuelve false")
     public void devuelveErrorTelefonoConLetras() {
         assertFalse(ValidadorDatos.telefonoValido("71ABC56"));
+        assertFalse(ValidadorDatos.telefonoValido("abc70123456"));
     }
 
     @Test
