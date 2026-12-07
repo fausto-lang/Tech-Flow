@@ -53,88 +53,93 @@ styleClass="main-window vendedor-window">
                    styleClass="ventas-total-detalle"/>
         </HBox>
 
-        <VBox spacing="14" styleClass="role-content" VBox.vgrow="ALWAYS">
-            <Label fx:id="mensaje" text="" wrapText="true" styleClass="mensaje"/>
+        <ScrollPane styleClass="role-content-scroll" fitToWidth="true" fitToHeight="true"
+                    hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS" minHeight="0">
+            <content>
+                <VBox spacing="14" styleClass="role-content" maxWidth="Infinity">
+                    <Label fx:id="mensaje" text="" wrapText="true" styleClass="mensaje"/>
 
-            <VBox fx:id="vistaNuevaVenta" spacing="14" VBox.vgrow="ALWAYS">
-                <VBox alignment="TOP_LEFT" spacing="12"
-                      styleClass="tarjeta-login, tarjeta-compacta, venta-card" VBox.vgrow="ALWAYS">
-                    <VBox spacing="4">
-                        <Label text="Buscar productos" styleClass="titulo-formulario"/>
-                        <Label text="Busca por código, nombre o marca; se muestran hasta 50 productos por página."
-                               styleClass="venta-ayuda"/>
+                    <VBox fx:id="vistaNuevaVenta" spacing="14" VBox.vgrow="ALWAYS">
+                        <VBox alignment="TOP_LEFT" spacing="12"
+                              styleClass="tarjeta-login, tarjeta-compacta, venta-card" VBox.vgrow="ALWAYS">
+                            <VBox spacing="4">
+                                <Label text="Buscar productos" styleClass="titulo-formulario"/>
+                                <Label text="Busca por código, nombre o marca; se muestran hasta 50 productos por página."
+                                       styleClass="venta-ayuda"/>
+                            </VBox>
+                            <VBox spacing="8">
+                                <Label text="Código, nombre o marca" styleClass="etiqueta"/>
+                                <TextField fx:id="campoBusqueda" promptText="Buscar producto..." styleClass="campo"
+                                           onAction="#buscarProducto"/>
+                            </VBox>
+                            <Label text="PRODUCTOS DISPONIBLES" styleClass="venta-subtitulo"/>
+                            <ScrollPane fx:id="scrollProductos" styleClass="rejilla lista-venta" fitToWidth="true"
+                                        hbarPolicy="AS_NEEDED" vbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS"
+                                        minHeight="0">
+                                <VBox fx:id="tablaProductos" alignment="TOP_LEFT" spacing="5"
+                                      styleClass="lista-productos-contenido"/>
+                            </ScrollPane>
+                            <HBox alignment="CENTER" spacing="12" styleClass="paginacion-productos">
+                                <Button fx:id="btnPaginaAnterior" text="Anterior" onAction="#paginaAnteriorProductos"
+                                        styleClass="boton-rol" disable="true"/>
+                                <Label fx:id="lblPaginacionProductos" text="0 productos"/>
+                                <Button fx:id="btnPaginaSiguiente" text="Siguiente" onAction="#paginaSiguienteProductos"
+                                        styleClass="boton-rol" disable="true"/>
+                            </HBox>
+                        </VBox>
                     </VBox>
-                    <VBox spacing="8">
-                        <Label text="Código, nombre o marca" styleClass="etiqueta"/>
-                        <TextField fx:id="campoBusqueda" promptText="Buscar producto..." styleClass="campo"
-                                   onAction="#buscarProducto"/>
-                    </VBox>
-                    <Label text="PRODUCTOS DISPONIBLES" styleClass="venta-subtitulo"/>
-                    <ScrollPane fx:id="scrollProductos" styleClass="rejilla lista-venta" fitToWidth="true"
-                                hbarPolicy="AS_NEEDED" vbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS"
-                                minHeight="200" prefHeight="340">
-                        <VBox fx:id="tablaProductos" alignment="TOP_LEFT" spacing="5"
-                              styleClass="lista-productos-contenido"/>
-                    </ScrollPane>
-                    <HBox alignment="CENTER" spacing="12" styleClass="paginacion-productos">
-                        <Button fx:id="btnPaginaAnterior" text="Anterior" onAction="#paginaAnteriorProductos"
-                                styleClass="boton-rol" disable="true"/>
-                        <Label fx:id="lblPaginacionProductos" text="0 productos"/>
-                        <Button fx:id="btnPaginaSiguiente" text="Siguiente" onAction="#paginaSiguienteProductos"
-                                styleClass="boton-rol" disable="true"/>
-                    </HBox>
-                </VBox>
-            </VBox>
 
-            <VBox fx:id="vistaCarrito" spacing="12" visible="false" managed="false"
-                  styleClass="tarjeta-login, tarjeta-compacta, carrito-card" VBox.vgrow="ALWAYS">
-                <VBox spacing="4">
-                    <Label text="Tu carrito" styleClass="titulo-formulario"/>
-                    <Label text="Revisa los productos y elige si deseas confirmar la compra o generar una cotización."
-                           styleClass="venta-ayuda"/>
+                    <VBox fx:id="vistaCarrito" spacing="12" visible="false" managed="false"
+                          styleClass="tarjeta-login, tarjeta-compacta, carrito-card" VBox.vgrow="ALWAYS">
+                        <VBox spacing="4">
+                            <Label text="Tu carrito" styleClass="titulo-formulario"/>
+                            <Label text="Revisa los productos y elige si deseas confirmar la compra o generar una cotización."
+                                   styleClass="venta-ayuda"/>
+                        </VBox>
+                        <VBox spacing="8" styleClass="comprador-panel">
+                            <Label text="Nombre del cliente" styleClass="etiqueta"/>
+                            <TextField fx:id="campoCliente" promptText="Nombre y apellido" styleClass="campo"/>
+                            <Label fx:id="estadoCliente" wrapText="true"/>
+                            <Label text="CI del cliente" styleClass="etiqueta"/>
+                            <TextField fx:id="campoCiCliente" promptText="CI obligatorio del comprador" styleClass="campo"/>
+                            <Label fx:id="estadoCiCliente" wrapText="true"/>
+                            <Label text="Teléfono del cliente" styleClass="etiqueta"/>
+                            <TextField fx:id="campoTelefonoCliente" promptText="Teléfono obligatorio del comprador" styleClass="campo"/>
+                            <Label fx:id="estadoTelefonoCliente" wrapText="true"/>
+                        </VBox>
+                        <Label text="Productos seleccionados" styleClass="venta-subtitulo"/>
+                        <ScrollPane fx:id="scrollCarrito" styleClass="rejilla lista-carrito" fitToWidth="true"
+                                    hbarPolicy="AS_NEEDED" vbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS"
+                                    minHeight="0">
+                            <VBox fx:id="tablaCarrito" alignment="TOP_LEFT" spacing="5"
+                                  styleClass="lista-carrito-contenido"/>
+                        </ScrollPane>
+                        <Label fx:id="lblTotalCarrito" text="Total: $0.00"
+                               styleClass="titulo-formulario, carrito-total"/>
+                        <HBox spacing="10" styleClass="carrito-acciones">
+                            <Button text="CONFIRMAR VENTA" onAction="#confirmarVenta"
+                                    maxWidth="Infinity" styleClass="boton-principal boton-carrito-confirmar"
+                                    HBox.hgrow="ALWAYS"/>
+                            <Button text="HACER PROFORMA" onAction="#hacerProforma"
+                                    maxWidth="Infinity" styleClass="boton-exportar boton-carrito-proforma"
+                                    HBox.hgrow="ALWAYS"/>
+                            <Button text="VACIAR CARRITO" onAction="#vaciarCarrito"
+                                    maxWidth="Infinity" styleClass="boton-rol boton-carrito-vaciar"
+                                    HBox.hgrow="ALWAYS"/>
+                        </HBox>
+                        <Separator/>
+                        <HBox spacing="8" alignment="CENTER">
+                            <Button text="Anular compra o proforma" onAction="#eliminarVenta"
+                                    maxWidth="Infinity" styleClass="boton-peligro" HBox.hgrow="ALWAYS"/>
+                            <Button text="Consultar garantía" onAction="#consultarGarantia"
+                                    maxWidth="Infinity" styleClass="boton-rol" HBox.hgrow="ALWAYS"/>
+                            <Button text="Importar orden CSV" onAction="#importarOrdenDesdeArchivo"
+                                    maxWidth="Infinity" styleClass="boton-rol" HBox.hgrow="ALWAYS"/>
+                        </HBox>
+                    </VBox>
                 </VBox>
-                <VBox spacing="8" styleClass="comprador-panel">
-                    <Label text="Nombre del cliente" styleClass="etiqueta"/>
-                    <TextField fx:id="campoCliente" promptText="Nombre y apellido" styleClass="campo"/>
-                    <Label fx:id="estadoCliente" wrapText="true"/>
-                    <Label text="CI del cliente" styleClass="etiqueta"/>
-                    <TextField fx:id="campoCiCliente" promptText="CI obligatorio del comprador" styleClass="campo"/>
-                    <Label fx:id="estadoCiCliente" wrapText="true"/>
-                    <Label text="Teléfono del cliente" styleClass="etiqueta"/>
-                    <TextField fx:id="campoTelefonoCliente" promptText="Teléfono obligatorio del comprador" styleClass="campo"/>
-                    <Label fx:id="estadoTelefonoCliente" wrapText="true"/>
-                </VBox>
-                <Label text="Productos seleccionados" styleClass="venta-subtitulo"/>
-                <ScrollPane fx:id="scrollCarrito" styleClass="rejilla lista-carrito" fitToWidth="true"
-                            hbarPolicy="AS_NEEDED" vbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS"
-                            minHeight="160" prefHeight="280">
-                    <VBox fx:id="tablaCarrito" alignment="TOP_LEFT" spacing="5"
-                          styleClass="lista-carrito-contenido"/>
-                </ScrollPane>
-                <Label fx:id="lblTotalCarrito" text="Total: $0.00"
-                       styleClass="titulo-formulario, carrito-total"/>
-                <HBox spacing="10" styleClass="carrito-acciones">
-                    <Button text="CONFIRMAR VENTA" onAction="#confirmarVenta"
-                            maxWidth="Infinity" styleClass="boton-principal boton-carrito-confirmar"
-                            HBox.hgrow="ALWAYS"/>
-                    <Button text="HACER PROFORMA" onAction="#hacerProforma"
-                            maxWidth="Infinity" styleClass="boton-exportar boton-carrito-proforma"
-                            HBox.hgrow="ALWAYS"/>
-                    <Button text="VACIAR CARRITO" onAction="#vaciarCarrito"
-                            maxWidth="Infinity" styleClass="boton-rol boton-carrito-vaciar"
-                            HBox.hgrow="ALWAYS"/>
-                </HBox>
-                <Separator/>
-                <HBox spacing="8" alignment="CENTER">
-                    <Button text="Anular compra o proforma" onAction="#eliminarVenta"
-                            maxWidth="Infinity" styleClass="boton-peligro" HBox.hgrow="ALWAYS"/>
-                    <Button text="Consultar garantía" onAction="#consultarGarantia"
-                            maxWidth="Infinity" styleClass="boton-rol" HBox.hgrow="ALWAYS"/>
-                    <Button text="Importar orden CSV" onAction="#importarOrdenDesdeArchivo"
-                            maxWidth="Infinity" styleClass="boton-rol" HBox.hgrow="ALWAYS"/>
-                </HBox>
-            </VBox>
-        </VBox>
+            </content>
+        </ScrollPane>
         <padding><Insets top="22" right="24" bottom="22" left="24"/></padding>
     </VBox>
 </HBox>

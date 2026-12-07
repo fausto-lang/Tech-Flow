@@ -554,6 +554,84 @@
     -fx-font-weight: bold;
     -fx-text-fill: -fx-primario-oscuro;
 }
+
+/* ---------- Indicadores del panel administrador ---------- */
+.dashboard-indicadores {
+    -fx-padding: 2px 0 0 0;
+}
+.dashboard-tarjeta {
+    -fx-background-color: white;
+    -fx-background-radius: 12px;
+    -fx-border-radius: 12px;
+    -fx-padding: 16px 18px;
+    -fx-effect: dropshadow(gaussian, rgba(91, 42, 145, 0.08), 14, 0.08, 0, 3);
+}
+.dashboard-tarjeta-ventas { -fx-border-color: #E3D2F3; }
+.dashboard-tarjeta-caja { -fx-border-color: #CBE7DA; }
+.dashboard-tarjeta-icono {
+    -fx-font-size: 15px;
+    -fx-min-width: 30px;
+    -fx-min-height: 30px;
+    -fx-alignment: center;
+    -fx-background-radius: 8px;
+}
+.dashboard-tarjeta-icono-ventas { -fx-background-color: #F3E8FC; }
+.dashboard-tarjeta-icono-caja { -fx-background-color: #E2F4EB; }
+.dashboard-tarjeta-titulo {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -fx-texto;
+}
+.dashboard-tarjeta-valor {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -fx-primario-oscuro;
+}
+.dashboard-tarjeta-caja .dashboard-tarjeta-valor { -fx-text-fill: -fx-ok; }
+.dashboard-tarjeta-detalle {
+    -fx-font-size: 11px;
+    -fx-text-fill: -fx-texto-suave;
+}
+.dashboard-tarjeta-pie {
+    -fx-font-size: 10px;
+    -fx-text-fill: -fx-texto-suave;
+}
+.dashboard-badge {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 3px 9px;
+    -fx-background-radius: 20px;
+}
+.dashboard-badge-abierta {
+    -fx-background-color: #DFF5E9;
+    -fx-text-fill: #1F8A5B;
+}
+.dashboard-badge-cerrada {
+    -fx-background-color: #F3ECF9;
+    -fx-text-fill: #7A6B8A;
+}
+.dashboard-barra-estado {
+    -fx-background-color: #F7F1FC;
+    -fx-background-radius: 10px;
+    -fx-border-color: #E8D9F4;
+    -fx-border-radius: 10px;
+    -fx-padding: 10px 14px;
+}
+.dashboard-barra-etiqueta {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -fx-texto-suave;
+}
+.dashboard-barra-valor {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -fx-primario-oscuro;
+}
+.dashboard-barra-fecha {
+    -fx-font-size: 10px;
+    -fx-text-fill: -fx-texto-suave;
+}
+.dashboard-actividad-punto { -fx-fill: -fx-ok; }
 .boton-exportar {
     -fx-background-color: -fx-primario;
     -fx-background-radius: 8px;
@@ -1002,6 +1080,8 @@
 .tema-oscuro .entrada-dialog,
 .tema-oscuro .ventas-resumen,
 .tema-oscuro .ventas-tabla-card,
+.tema-oscuro .dashboard-tarjeta,
+.tema-oscuro .dashboard-barra-estado,
 .tema-oscuro .inventario-apartado,
 .tema-oscuro .critico-producto,
 .tema-oscuro .selector-inventario,
@@ -1041,6 +1121,18 @@
 .tema-oscuro .boton-rol-activo { -fx-background-color: #8E4FC9; -fx-text-fill: #FFFFFF; }
 .tema-oscuro .boton-peligro { -fx-text-fill: #FFFFFF; }
 .tema-oscuro .label { -fx-text-fill: #F2EFFA; }
+.tema-oscuro .dashboard-tarjeta-icono-ventas { -fx-background-color: #3A2E52; }
+.tema-oscuro .dashboard-tarjeta-icono-caja { -fx-background-color: #244536; }
+.tema-oscuro .dashboard-tarjeta-valor,
+.tema-oscuro .dashboard-barra-valor { -fx-text-fill: #D9C6F5; }
+.tema-oscuro .dashboard-tarjeta-caja .dashboard-tarjeta-valor { -fx-text-fill: #5FE3A8; }
+.tema-oscuro .dashboard-tarjeta-detalle,
+.tema-oscuro .dashboard-tarjeta-pie,
+.tema-oscuro .dashboard-barra-etiqueta,
+.tema-oscuro .dashboard-barra-fecha { -fx-text-fill: #CFC6E6; }
+.tema-oscuro .dashboard-badge-abierta { -fx-background-color: #1F4635; -fx-text-fill: #5FE3A8; }
+.tema-oscuro .dashboard-badge-cerrada { -fx-background-color: #3A2E52; -fx-text-fill: #CFC6E6; }
+.tema-oscuro .dashboard-actividad-punto { -fx-fill: #5FE3A8; }
 .tema-oscuro .header-title { -fx-text-fill: #FFFFFF; }
 .tema-oscuro .header-subtitle { -fx-text-fill: rgba(255, 255, 255, 0.92); }
 .tema-oscuro .logo-text { -fx-text-fill: #FFFFFF; }
@@ -1073,3 +1165,48 @@
 .tema-oscuro .almacen-stock-bajo { -fx-text-fill: #FFB86B; }
 .tema-oscuro .critico-contador { -fx-text-fill: #FF8FAB; }
 .tema-oscuro .overlay-fondo { -fx-background-color: rgba(10, 8, 18, 0.72); }
+
+/* ---------- Adaptacion para ventanas compactas ---------- */
+.login-scroll,
+.role-content-scroll,
+.overlay-scroll {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.login-scroll > .viewport,
+.role-content-scroll > .viewport,
+.overlay-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.ventana-compacta .nav-menu {
+    -fx-padding: 10px 6px;
+}
+.ventana-compacta .nav-button {
+    -fx-alignment: CENTER;
+    -fx-padding: 9px 5px;
+    -fx-content-display: GRAPHIC_ONLY;
+}
+.ventana-compacta .logo-container {
+    -fx-min-height: 58px;
+    -fx-pref-height: 58px;
+}
+.ventana-compacta .header {
+    -fx-padding: 0 12px;
+}
+.ventana-compacta .header-title {
+    -fx-font-size: 17px;
+}
+.ventana-compacta .contenido-centro,
+.ventana-compacta .role-content {
+    -fx-padding: 10px;
+}
+.ventana-compacta .venta-card,
+.ventana-compacta .carrito-card {
+    -fx-padding: 12px;
+}
+.ventana-compacta .carrito-acciones .button,
+.ventana-compacta .almacen-accion {
+    -fx-padding: 7px 7px;
+    -fx-font-size: 10px;
+}
