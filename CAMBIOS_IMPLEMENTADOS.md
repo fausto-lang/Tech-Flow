@@ -1,0 +1,24 @@
+# Cambios implementados
+
+## Administración
+
+- Se renombró la clase `Gestor` a `Administrador` y se actualizaron sus referencias.
+- Se retiró de Administración la opción de registrar productos.
+- Se añadió la edición de un producto seleccionado, conservando la opción de eliminar productos.
+- La edición valida los datos del producto y exige que el precio de venta sea mayor que el precio de compra.
+- Se incorporaron validaciones para los datos de trabajadores, incluyendo el formato y la longitud de la CI, y un mínimo de tres letras en el nombre.
+
+## Vendedores y control de caja
+
+- Se registra y muestra el total de ventas de cada vendedor.
+- Al confirmar una venta se solicita el monto recibido y se calcula el vuelto.
+- Cada vendedor tiene un fondo de cambio individual; el vuelto se descuenta de ese fondo y se verifica que haya saldo suficiente.
+- Administración puede asignar y reponer fondos, además de retirar y conciliar el saldo.
+- Se registra el historial de movimientos de caja y de pagos asociados a las ventas.
+
+## Almacén
+
+- El registro de productos muestra validaciones inmediatas y mensajes específicos para cada campo.
+- Se validan nombre, marca, categoría, descripción, precios y stock; también se acepta una categoría escrita manualmente.
+- Se exige que el precio de venta supere al precio de compra y que el stock sea un número entero no negativo.
+- Al guardar, se muestra el error correspondiente y se enfoca el primer campo inválido.
