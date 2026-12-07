@@ -2,6 +2,9 @@ package com.overbyte.controllers;
 
 import config.ArchivosCSV;
 import com.overbyte.Navegador;
+import javafx.animation.FadeTransition;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -10,7 +13,9 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import javafx.util.StringConverter;
 import user.Empleado;
 import user.Administrador;
@@ -19,19 +24,28 @@ import models.Producto;
 import models.Proveedor;
 import services.MotorCSV;
 import services.CajaVendedor;
+import services.ResumenFinanciero;
 import services.ValidadorDatos;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class AdminController {
+
+    private static final DateTimeFormatter HORA_ACTUALIZACION =
+            DateTimeFormatter.ofPattern("HH:mm:ss");
 
     @FXML
     private VBox contenidoCentro;
@@ -69,6 +83,21 @@ public class AdminController {
     private MotorCSV motorCSV;
     private boolean dialogoCajaMostrado;
 
+    /* Indicadores del panel: se actualizan en el hilo de JavaFX. */
+    private ResumenFinanciero resumenFinanciero;
+    private Timeline refrescoDashboard;
+    private boolean dashboardVisible;
+    private LocalDate ultimoDiaCalculado;
+    private Map<Path, FileTime> marcasArchivos = new HashMap<>();
+    private TableView<String[]> tablaVentasDashboard;
+    private Label lblCajaDisponible;
+    private Label lblCajaDetalle;
+    private Label lblCajaSaldoInicial;
+    private Label lblEstadoCajaBadge;
+    private Label lblBarraDisponible;
+    private Label lblUltimaActualizacion;
+    private Circle indicadorActividad;
+
     public void setEmpleado(Empleado empleado) {
         this.empleado = empleado;
         this.gestor = new Administrador(
@@ -77,6 +106,7 @@ public class AdminController {
             empleado.getContrasena()
         );
         this.motorCSV = new MotorCSV();
+        this.resumenFinanciero = new ResumenFinanciero(this.motorCSV);
         mostrarVentas();
         if (!dialogoCajaMostrado) {
             dialogoCajaMostrado = true;
@@ -86,6 +116,8 @@ public class AdminController {
 
     @FXML
     private void initialize() {
+        motorCSV = new MotorCSV();
+        resumenFinanciero = new ResumenFinanciero(motorCSV);
         lblTituloSeccion.setText("Caja");
         AyudasUI.animarNavegacion(navCaja);
         AyudasUI.animarNavegacion(navInventario);
@@ -136,21 +168,72 @@ public class AdminController {
             abierta ? "caja-dialog-status-abierta" : "caja-dialog-status-cerrada"
         );
 
-        contenido.getChildren().addAll(icono, titulo, descripcion, estado);
+        BigDecimal disponible = obtenerDisponibleSeguro();
+        String textoDisponible = disponible == null
+                ? (abierta
+                    ? "Saldo inicial no registrado. Cierra y vuelve a abrir la caja con el efectivo contado."
+                    : "Saldo anterior no registrado. Cuenta el efectivo físico antes de abrir.")
+                : (abierta
+                    ? "Efectivo disponible actual: " + formatearMoneda(disponible)
+                    : "Último saldo registrado: " + formatearMoneda(disponible));
+        Label lblDisponible = new Label(textoDisponible);
+        lblDisponible.getStyleClass().add("indicador-detalle-fuerte");
+
+        contenido.getChildren().addAll(icono, titulo, descripcion, estado, lblDisponible);
+
+        TextField campoSaldo = null;
+        if (!abierta) {
+            Label lblSaldo = new Label("Saldo inicial en caja");
+            lblSaldo.getStyleClass().add("etiqueta");
+            campoSaldo = new TextField(disponible == null
+                    ? "" : String.format(Locale.ROOT, "%.2f", disponible));
+            campoSaldo.setPromptText("Importe con el que se abre la caja");
+            campoSaldo.setMaxWidth(Double.MAX_VALUE);
+            Label ayuda = new Label(
+                "Efectivo que ya está en caja al iniciar la jornada. No es el total vendido del día.");
+            ayuda.getStyleClass().add("indicador-nota");
+            ayuda.setWrapText(true);
+            ayuda.setMaxWidth(Double.MAX_VALUE);
+            contenido.getChildren().addAll(lblSaldo, campoSaldo, ayuda);
+        }
+
+        Label error = new Label();
+        error.getStyleClass().add("mensaje");
+        error.setWrapText(true);
+        error.setVisible(false);
+        error.setManaged(false);
 
         Button botonAccion = new Button(abierta ? "Cerrar caja" : "Abrir caja");
         botonAccion.getStyleClass().add(abierta ? "boton-peligro" : "boton-mas");
         Button botonCancelar = new Button(abierta ? "Volver al panel" : "Ahora no");
         botonCancelar.getStyleClass().add("caja-dialog-cancelar");
-        contenido.getChildren().addAll(botonAccion, botonCancelar);
+        contenido.getChildren().addAll(error, botonAccion, botonCancelar);
 
+        TextField campoSaldoFinal = campoSaldo;
         botonCancelar.setOnAction(e -> Navegador.cerrarOverlay());
         botonAccion.setOnAction(e -> {
-            Navegador.cerrarOverlay();
-            boolean actualizado = abierta ? gestor.cerrarCaja() : gestor.abrirCaja();
-            if (!actualizado) {
-                Navegador.avisar("Error", "No se pudo actualizar el estado de la caja.");
+            boolean actualizado;
+            if (abierta) {
+                actualizado = gestor.cerrarCaja();
+            } else {
+                BigDecimal monto = parsearMonto(campoSaldoFinal.getText());
+                if (monto == null) {
+                    error.setText("Ingresa un saldo válido, mayor o igual a cero y con hasta dos decimales.");
+                    error.setVisible(true);
+                    error.setManaged(true);
+                    campoSaldoFinal.requestFocus();
+                    return;
+                }
+                actualizado = gestor.abrirCaja(monto);
             }
+            if (!actualizado) {
+                error.setText("No se pudo actualizar el estado de la caja. Inténtalo de nuevo.");
+                error.setVisible(true);
+                error.setManaged(true);
+                return;
+            }
+            Navegador.cerrarOverlay();
+            refrescarDashboardAhora();
         });
         Navegador.mostrarOverlay(
             Navegador.tarjetaCompacta("Gestión de caja", "", contenido));
@@ -435,6 +518,7 @@ public class AdminController {
                 error.setVisible(true);
                 error.setManaged(true);
             } else {
+                refrescarDashboardAhora();
                 Navegador.cerrarOverlay();
                 Navegador.avisar("Fondo de cambio", "Movimiento registrado correctamente.");
             }
@@ -450,20 +534,36 @@ public class AdminController {
 
     @FXML
     private void mostrarVentas() {
+        detenerRefrescoDashboard();
         seleccionarPestana(navVentas);
         lblTituloSeccion.setText("Ventas");
         contenidoCentro.getChildren().clear();
+
+        ResumenFinanciero.VentasDelDia resumenVentas;
+        ResumenFinanciero.CajaDisponible resumenCaja;
+        try {
+            resumenVentas = resumenFinanciero.ventasDelDia(LocalDate.now());
+            resumenCaja = resumenFinanciero.cajaDisponible();
+        } catch (RuntimeException e) {
+            resumenVentas = ResumenFinanciero.VentasDelDia.vacio(LocalDate.now());
+            resumenCaja = null;
+        }
 
         VBox seccion = new VBox(10);
         seccion.setAlignment(Pos.TOP_LEFT);
         seccion.setMaxWidth(Double.MAX_VALUE);
 
-        List<String[]> filas = motorCSV.leerCSV(motorCSV.rutaDatos(ArchivosCSV.VENTAS).toString());
+        HBox indicadores = new HBox(12);
+        indicadores.getStyleClass().add("dashboard-indicadores");
+        indicadores.setMaxWidth(Double.MAX_VALUE);
+        indicadores.getChildren().add(crearTarjetaCaja());
 
-        double totalDia = 0;
-        int count = 0;
+        HBox barraEstado = crearBarraEstado();
+        aplicarResumenVentas(resumenVentas);
+        aplicarResumenCaja(resumenCaja);
 
         TableView<String[]> tabla = new TableView<>();
+        tablaVentasDashboard = tabla;
         configurarTablaAdmin(tabla);
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
@@ -500,61 +600,35 @@ public class AdminController {
         colTotal.setPrefWidth(85);
 
         tabla.getColumns().addAll(colFolio, colCliente, colProducto, colFecha, colCantidad, colTotal);
-
-        for (int i = 1; i < filas.size(); i++) {
-            String[] fila = filas.get(i);
-            if (fila.length < 11 || !fila[2].equalsIgnoreCase("CONFIRMADA")) {
-                continue;
-            }
-            String fecha = fila[10];
-            String hoy = java.time.LocalDate.now().toString();
-            if (!fecha.startsWith(hoy)) {
-                continue;
-            }
-            try {
-                totalDia += Double.parseDouble(fila[9]);
-                count++;
-            } catch (NumberFormatException ignored) {}
-            tabla.getItems().add(fila);
-        }
-
-        Label lblTotal = new Label(String.format(Locale.ROOT, "$%.2f", totalDia));
-        lblTotal.getStyleClass().add("ventas-total-valor");
-        Label lblCantidadVentas = new Label(count + (count == 1 ? " venta confirmada" : " ventas confirmadas"));
-        lblCantidadVentas.getStyleClass().add("ventas-total-detalle");
-        Label etiquetaTotal = new Label("TOTAL DE HOY");
-        etiquetaTotal.getStyleClass().add("ventas-total-etiqueta");
-        VBox resumenVentas = new VBox(5, etiquetaTotal, lblTotal, lblCantidadVentas);
-        resumenVentas.getStyleClass().add("ventas-resumen");
+        tabla.getItems().addAll(resumenVentas.filas());
 
         Button btnExportar = new Button("Exportar informe");
         btnExportar.getStyleClass().add("boton-exportar");
-        double totalDelDia = totalDia;
-        int cantidadDelDia = count;
-        btnExportar.setOnAction(event ->
-            exportarInformeVentas(tabla, totalDelDia, cantidadDelDia)
-        );
+        btnExportar.setOnAction(event -> {
+            ResumenFinanciero.VentasDelDia actual = resumenFinanciero.ventasDelDia(LocalDate.now());
+            exportarInformeVentas(tabla, actual.total().doubleValue(), actual.cantidadVentas());
+        });
 
         HBox encabezadoSeccion = new HBox(12);
         encabezadoSeccion.setAlignment(Pos.CENTER_LEFT);
-        Label tituloVentas = new Label("Ventas del día");
+        Label tituloVentas = new Label("Detalle de ventas");
         tituloVentas.getStyleClass().add("ventas-titulo");
-        Label subtituloVentas = new Label("Ventas confirmadas registradas hoy");
+        Label subtituloVentas = new Label("Operaciones confirmadas registradas hoy");
         subtituloVentas.getStyleClass().add("ventas-subtitulo");
         VBox textoEncabezado = new VBox(4, tituloVentas, subtituloVentas);
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
         encabezadoSeccion.getChildren().addAll(textoEncabezado, espacio, btnExportar);
 
-        VBox contenedorTabla = new VBox(10, resumenVentas, tabla);
+        VBox contenedorTabla = new VBox(10, tabla);
         contenedorTabla.getStyleClass().add("ventas-tabla-card");
         contenedorTabla.setMaxWidth(Double.MAX_VALUE);
         tabla.setMaxWidth(Double.MAX_VALUE);
-        tabla.setPrefHeight(280);
+        tabla.setPrefHeight(250);
         tabla.setMinHeight(140);
         VBox.setVgrow(tabla, Priority.ALWAYS);
         VBox.setVgrow(contenedorTabla, Priority.NEVER);
-        seccion.getChildren().addAll(encabezadoSeccion, contenedorTabla);
+        seccion.getChildren().addAll(indicadores, barraEstado, encabezadoSeccion, contenedorTabla);
         seccion.setFillWidth(true);
         seccion.setMaxWidth(Double.MAX_VALUE);
         ScrollPane scroll = new ScrollPane(seccion);
@@ -565,6 +639,7 @@ public class AdminController {
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         contenidoCentro.getChildren().add(scroll);
+        iniciarRefrescoDashboard();
     }
 
     @FXML
@@ -1681,6 +1756,7 @@ public class AdminController {
 
     @FXML
     private void cerrarSesion() {
+        detenerRefrescoDashboard();
         Navegador.irAlLogin();
     }
 
@@ -1733,7 +1809,244 @@ public class AdminController {
         return cantidad;
     }
 
+    /* ----------- INDICADORES DEL PANEL ----------- */
+
+    private VBox crearTarjetaCaja() {
+        Label icono = new Label("💵");
+        icono.getStyleClass().addAll("dashboard-tarjeta-icono", "dashboard-tarjeta-icono-caja");
+        Label titulo = new Label("Dinero en caja");
+        titulo.getStyleClass().add("dashboard-tarjeta-titulo");
+        lblEstadoCajaBadge = new Label("SIN DATOS");
+        lblEstadoCajaBadge.getStyleClass().addAll("dashboard-badge", "dashboard-badge-cerrada");
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+        HBox cabecera = new HBox(10, icono, titulo, espacio, lblEstadoCajaBadge);
+        cabecera.setAlignment(Pos.CENTER_LEFT);
+
+        lblCajaDisponible = new Label("No disponible");
+        lblCajaDisponible.getStyleClass().add("dashboard-tarjeta-valor");
+        lblCajaDetalle = new Label("El importe se mostrará cuando exista un saldo inicial registrado.");
+        lblCajaDetalle.getStyleClass().add("dashboard-tarjeta-detalle");
+        lblCajaDetalle.setWrapText(true);
+        lblCajaSaldoInicial = new Label("Cuenta el efectivo físico al abrir la caja.");
+        lblCajaSaldoInicial.getStyleClass().add("dashboard-tarjeta-pie");
+        lblCajaSaldoInicial.setWrapText(true);
+
+        VBox tarjeta = new VBox(8, cabecera, lblCajaDisponible, lblCajaDetalle, lblCajaSaldoInicial);
+        tarjeta.getStyleClass().addAll("dashboard-tarjeta", "dashboard-tarjeta-caja");
+        tarjeta.setMaxWidth(Double.MAX_VALUE);
+        tarjeta.setMinWidth(240);
+        HBox.setHgrow(tarjeta, Priority.ALWAYS);
+        return tarjeta;
+    }
+
+    private HBox crearBarraEstado() {
+        indicadorActividad = new Circle(4);
+        indicadorActividad.getStyleClass().add("dashboard-actividad-punto");
+
+        Label etiqueta = new Label("PANEL EN VIVO");
+        etiqueta.getStyleClass().add("dashboard-barra-etiqueta");
+        lblBarraDisponible = new Label("Caja · saldo no disponible");
+        lblBarraDisponible.getStyleClass().add("dashboard-barra-valor");
+        lblUltimaActualizacion = new Label("Actualizado ahora");
+        lblUltimaActualizacion.getStyleClass().add("dashboard-barra-fecha");
+
+        HBox izquierda = new HBox(8, indicadorActividad, etiqueta, lblBarraDisponible);
+        izquierda.setAlignment(Pos.CENTER_LEFT);
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+
+        HBox barra = new HBox(12, izquierda, espacio, lblUltimaActualizacion);
+        barra.setAlignment(Pos.CENTER_LEFT);
+        barra.getStyleClass().add("dashboard-barra-estado");
+        barra.setMaxWidth(Double.MAX_VALUE);
+        return barra;
+    }
+
+    private void aplicarResumenVentas(ResumenFinanciero.VentasDelDia resumen) {
+        if (resumen == null) {
+            return;
+        }
+        if (tablaVentasDashboard != null) {
+            tablaVentasDashboard.getItems().setAll(resumen.filas());
+        }
+        ultimoDiaCalculado = resumen.fecha();
+    }
+
+    private void aplicarResumenCaja(ResumenFinanciero.CajaDisponible resumen) {
+        if (resumen == null) {
+            return;
+        }
+        if (lblCajaDisponible != null) {
+            lblCajaDisponible.setText(resumen.disponible() == null
+                    ? "Sin registrar" : formatearMoneda(resumen.disponible()));
+        }
+        if (lblEstadoCajaBadge != null) {
+            lblEstadoCajaBadge.setText(resumen.abierta() ? "ABIERTA" : "CERRADA");
+            lblEstadoCajaBadge.getStyleClass().removeAll(
+                    "dashboard-badge-abierta", "dashboard-badge-cerrada");
+            lblEstadoCajaBadge.getStyleClass().add(
+                    resumen.abierta() ? "dashboard-badge-abierta" : "dashboard-badge-cerrada");
+        }
+        if (lblCajaDetalle != null) {
+            lblCajaDetalle.setText(resumen.disponible() == null
+                    ? "No se puede confirmar el efectivo sin un saldo inicial registrado."
+                    : "Inicial " + formatearMoneda(resumen.saldoInicial())
+                            + " + ventas " + formatearMoneda(resumen.ventasEfectivo())
+                            + " + ingresos " + formatearMoneda(resumen.otrosIngresos())
+                            + " − egresos " + formatearMoneda(resumen.egresos()));
+        }
+        if (lblCajaSaldoInicial != null) {
+            lblCajaSaldoInicial.setText(resumen.saldoInicialRegistrado()
+                    ? "Saldo inicial registrado al abrir la caja."
+                    : "Sin estimaciones: realiza un conteo físico al abrir la caja.");
+        }
+        actualizarBarraEstado(resumen);
+    }
+
+    private void actualizarBarraEstado(ResumenFinanciero.CajaDisponible resumen) {
+        if (lblBarraDisponible != null && resumen != null) {
+            lblBarraDisponible.setText("Caja "
+                    + (resumen.abierta() ? "abierta" : "cerrada")
+                    + (resumen.disponible() == null
+                            ? " · saldo no registrado"
+                            : " · " + formatearMoneda(resumen.disponible()) + " disponibles"));
+        }
+        if (lblUltimaActualizacion != null) {
+            lblUltimaActualizacion.setText("Actualizado "
+                    + LocalDateTime.now().format(HORA_ACTUALIZACION));
+        }
+    }
+
+    private void animarActividad() {
+        if (indicadorActividad == null) {
+            return;
+        }
+        FadeTransition fade = new FadeTransition(Duration.millis(320), indicadorActividad);
+        fade.setFromValue(1.0);
+        fade.setToValue(0.25);
+        fade.setCycleCount(2);
+        fade.setAutoReverse(true);
+        fade.play();
+    }
+
+    private void iniciarRefrescoDashboard() {
+        detenerRefrescoDashboard();
+        dashboardVisible = true;
+        marcasArchivos = leerMarcasArchivos();
+        refrescoDashboard = new Timeline(
+                new KeyFrame(Duration.seconds(2), evento -> comprobarCambiosDashboard()));
+        refrescoDashboard.setCycleCount(Timeline.INDEFINITE);
+        refrescoDashboard.play();
+        if (lblUltimaActualizacion != null) {
+            lblUltimaActualizacion.setText("Actualizado "
+                    + LocalDateTime.now().format(HORA_ACTUALIZACION));
+        }
+    }
+
+    private void detenerRefrescoDashboard() {
+        dashboardVisible = false;
+        if (refrescoDashboard != null) {
+            refrescoDashboard.stop();
+            refrescoDashboard = null;
+        }
+    }
+
+    private void comprobarCambiosDashboard() {
+        if (!dashboardVisible) {
+            detenerRefrescoDashboard();
+            return;
+        }
+        Map<Path, FileTime> actuales = leerMarcasArchivos();
+        boolean cambioArchivos = !actuales.equals(marcasArchivos);
+        boolean cambioDia = !LocalDate.now().equals(ultimoDiaCalculado);
+        if (cambioArchivos || cambioDia) {
+            marcasArchivos = actuales;
+            actualizarIndicadoresDashboard();
+        }
+    }
+
+    private void actualizarIndicadoresDashboard() {
+        if (resumenFinanciero == null) {
+            return;
+        }
+        try {
+            aplicarResumenVentas(resumenFinanciero.ventasDelDia(LocalDate.now()));
+            aplicarResumenCaja(resumenFinanciero.cajaDisponible());
+            animarActividad();
+        } catch (RuntimeException e) {
+            // Conserva la última lectura visible si un CSV está siendo escrito.
+        }
+    }
+
+    private void refrescarDashboardAhora() {
+        if (resumenFinanciero == null) {
+            return;
+        }
+        if (lblCajaDisponible != null) {
+            actualizarIndicadoresDashboard();
+        }
+        marcasArchivos = leerMarcasArchivos();
+    }
+
+    private Map<Path, FileTime> leerMarcasArchivos() {
+        Map<Path, FileTime> marcas = new HashMap<>();
+        if (motorCSV == null) {
+            return marcas;
+        }
+        for (String archivo : List.of(
+                ArchivosCSV.VENTAS, ArchivosCSV.CAJA, ArchivosCSV.MOVIMIENTOS_CAJA)) {
+            Path ruta = motorCSV.rutaDatos(archivo);
+            try {
+                if (Files.exists(ruta)) {
+                    marcas.put(ruta, Files.getLastModifiedTime(ruta));
+                }
+            } catch (IOException ignored) {
+                // Se reintenta en el siguiente ciclo de actualización.
+            }
+        }
+        return marcas;
+    }
+
+    private BigDecimal obtenerDisponibleSeguro() {
+        if (resumenFinanciero == null) {
+            return null;
+        }
+        try {
+            ResumenFinanciero.CajaDisponible caja = resumenFinanciero.cajaDisponible();
+            return caja.saldoInicialRegistrado() ? caja.disponible() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private BigDecimal parsearMonto(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String limpio = texto.trim().replace("$", "").replace(" ", "");
+        if (limpio.isEmpty()) {
+            return null;
+        }
+        if (limpio.contains(",") && !limpio.contains(".")) {
+            limpio = limpio.replace(',', '.');
+        }
+        try {
+            return CajaVendedor.normalizarMonto(new BigDecimal(limpio));
+        } catch (NumberFormatException | ArithmeticException e) {
+            return null;
+        }
+    }
+
+    private String formatearMoneda(BigDecimal monto) {
+        BigDecimal valor = monto == null ? BigDecimal.ZERO : monto;
+        return String.format(Locale.ROOT, "$%.2f", valor);
+    }
+
     private void seleccionarPestana(Button seleccionada) {
+        if (seleccionada != navVentas && seleccionada != navCaja) {
+            detenerRefrescoDashboard();
+        }
         for (Button pestana : List.of(
                 navCaja, navInventario, navVentas, navEntradas,
                 navEmpleados, navProductos, navProveedores)) {

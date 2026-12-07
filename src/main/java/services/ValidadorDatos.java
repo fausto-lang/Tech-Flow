@@ -53,7 +53,7 @@ public final class ValidadorDatos {
     }
 
     public static boolean ciEmpleadoValida(String ci) {
-        return ci != null && ci.trim().matches("\\d{7,9}");
+        return ci != null && ci.trim().matches("\\d{8,9}");
     }
 
     public static boolean ciValida(String ci) {

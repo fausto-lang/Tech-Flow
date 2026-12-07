@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -75,11 +76,25 @@ public class Administrador extends Empleado {
     }
 
     public boolean abrirCaja() {
-        return escribirEstadoCaja("ABIERTA");
+        return abrirCaja(BigDecimal.ZERO.setScale(2));
+    }
+
+    /**
+     * Abre la caja registrando el efectivo inicial declarado.
+     * El monto queda persistido en caja.csv para que el panel no tenga que
+     * asumir un saldo inicial cero.
+     */
+    public boolean abrirCaja(BigDecimal saldoInicial) {
+        BigDecimal monto = CajaVendedor.normalizarMonto(saldoInicial);
+        return monto != null && escribirEstadoCaja(
+                "ABIERTA", monto, LocalDateTime.now().toString());
     }
 
     public boolean cerrarCaja() {
-        return escribirEstadoCaja("CERRADA");
+        List<String[]> filas = motorCSV.leerCSV(ruta(ArchivosCSV.CAJA));
+        String apertura = valorCaja(filas, "fechaApertura");
+        BigDecimal saldo = parsearMonto(valorCaja(filas, "saldoInicial"));
+        return escribirEstadoCaja("CERRADA", saldo, apertura);
     }
 
     /** Muestra ventas confirmadas del día, independientemente del estado de la caja. */
@@ -327,12 +342,41 @@ public class Administrador extends Empleado {
         return motorCSV.exportarReporte(ruta);
     }
 
-    private boolean escribirEstadoCaja(String estado) {
+    private boolean escribirEstadoCaja(String estado, BigDecimal saldoInicial, String apertura) {
         List<String[]> filas = new ArrayList<>();
-        filas.add(new String[]{"estado", "fechaApertura", "fechaCierre", "ciEmpleado"});
-        filas.add(new String[]{estado, estado.equals("ABIERTA") ? LocalDate.now().toString() : "",
-                estado.equals("CERRADA") ? LocalDate.now().toString() : "", getCi()});
+        filas.add(new String[]{"estado", "fechaApertura", "fechaCierre", "ciEmpleado", "saldoInicial"});
+        filas.add(new String[]{estado,
+                apertura == null ? "" : apertura,
+                estado.equals("CERRADA") ? LocalDateTime.now().toString() : "",
+                getCi(),
+                saldoInicial == null ? "" : saldoInicial.toPlainString()});
         return motorCSV.escribirCSV(ruta(ArchivosCSV.CAJA), filas, false);
+    }
+
+    private String valorCaja(List<String[]> filas, String columna) {
+        if (filas.size() < 2 || filas.get(0) == null || filas.get(1) == null) {
+            return "";
+        }
+        String[] cabecera = filas.get(0);
+        for (int i = 0; i < cabecera.length; i++) {
+            if (cabecera[i] != null && cabecera[i].equalsIgnoreCase(columna)) {
+                String[] fila = filas.get(1);
+                return i < fila.length && fila[i] != null ? fila[i] : "";
+            }
+        }
+        return "";
+    }
+
+    private BigDecimal parsearMonto(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        try {
+            return CajaVendedor.normalizarMonto(
+                    new BigDecimal(valor.trim().replace(',', '.')));
+        } catch (NumberFormatException | ArithmeticException e) {
+            return null;
+        }
     }
 
     private boolean esCajeroRegistrado(String ciVendedor) {

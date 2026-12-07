@@ -2,18 +2,23 @@
 
 Aplicación de escritorio para apoyar la gestión de inventario, entradas y ventas
 de una tienda. Está desarrollada en Java 17 con JavaFX y guarda sus datos locales
-en archivos CSV dentro de `data/`.
+en archivos CSV dentro de `data/`. La interfaz adapta su tamaño inicial al espacio
+disponible del monitor, compacta la navegación en ventanas estrechas y permite
+desplazarse por las vistas, formularios y ventanas emergentes cuando el espacio
+vertical es limitado.
 
 ## Funcionalidades
 
 - Acceso de empleados con los roles administrador, cajero y almacenero.
 - Administración de caja, productos, empleados y proveedores.
+- Panel administrativo con un indicador de dinero disponible en caja, barra de estado y actualización automática al cambiar ventas o movimientos; el detalle de ventas permanece en una tabla.
 - Consulta de inventario y alerta visual para productos con cinco unidades o menos.
 - Alta de productos en almacén con validaciones inmediatas, mensajes específicos por campo y sugerencias de categorías existentes.
 - Registro e importación de entradas de almacén.
 - Búsqueda de productos, carrito, proformas, ventas, anulaciones por CI con listado de compras y plazo de devolución de siete días para ventas confirmadas, y garantías.
 - Validación de datos del cliente en ventas, exigiendo nombre y apellido, CI y teléfono válidos.
-- Cobro en efectivo con registro del monto recibido, vuelto y ventas por cajero; el administrador asigna, repone y concilia fondos de cambio individuales.
+- Cobro en efectivo con registro del monto recibido, vuelto y ventas por cajero; el administrador declara el saldo inicial al abrir la caja y asigna, repone y concilia fondos de cambio individuales.
+- El saldo de caja se calcula desde `ventas.csv`, `caja.csv` y `movimientos_caja.csv` con una única fuente de verdad; no se duplican ventas ni se cuentan como ingresos las transferencias internas de fondos de cajero. Si falta el saldo inicial, se solicita un conteo físico en lugar de estimarlo.
 - Exportación de resúmenes e informes de texto desde las pantallas correspondientes.
 
 ## Requisitos

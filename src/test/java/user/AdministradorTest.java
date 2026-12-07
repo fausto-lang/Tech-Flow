@@ -114,6 +114,41 @@ class AdministradorTest {
     }
 
     @Test
+    @DisplayName("Abrir la caja persiste el saldo inicial declarado")
+    void abrirCajaPersisteSaldoInicial() {
+        Administrador gestor = gestor();
+        assertTrue(gestor.abrirCaja(new BigDecimal("250.50")));
+
+        List<String[]> filas = csv().leerCSV(csv().rutaDatos("caja.csv").toString());
+        assertEquals("saldoInicial", filas.get(0)[4]);
+        assertEquals("ABIERTA", filas.get(1)[0]);
+        assertEquals("250.50", filas.get(1)[4]);
+    }
+
+    @Test
+    @DisplayName("Cerrar la caja conserva el saldo inicial y la fecha de apertura")
+    void cerrarCajaConservaSaldoInicial() {
+        Administrador gestor = gestor();
+        assertTrue(gestor.abrirCaja(new BigDecimal("120.00")));
+        List<String[]> antes = csv().leerCSV(csv().rutaDatos("caja.csv").toString());
+        String apertura = antes.get(1)[1];
+
+        assertTrue(gestor.cerrarCaja());
+        List<String[]> despues = csv().leerCSV(csv().rutaDatos("caja.csv").toString());
+        assertEquals("CERRADA", despues.get(1)[0]);
+        assertEquals(apertura, despues.get(1)[1]);
+        assertEquals("120.00", despues.get(1)[4]);
+    }
+
+    @Test
+    @DisplayName("No se abre la caja con un saldo inicial inválido")
+    void noAbreCajaConSaldoInvalido() {
+        Administrador gestor = gestor();
+        assertFalse(gestor.abrirCaja(new BigDecimal("-1.00")));
+        assertFalse(gestor.abrirCaja(new BigDecimal("10.999")));
+    }
+
+    @Test
     @DisplayName("Ver ventas e ingresos diarios no lanza excepcion")
     void verVentasEIngresosDiariosNoLanzaExcepcion() {
         Administrador gestor = gestor();
