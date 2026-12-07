@@ -15,6 +15,7 @@ import models.Producto;
 import models.Proveedor;
 import services.MotorCSV;
 import services.CajaVendedor;
+import services.PasswordHasher;
 import services.ValidadorDatos;
 
 /** Clase Administrador con acceso a caja, reportes, personal, proveedores e inventario. */
@@ -183,8 +184,79 @@ public class Administrador extends Empleado {
         if (existeValor(filas, 1, empleado.getNombre())) {
             return false;
         }
-        filas.add(new String[]{ci, empleado.getNombre(), empleado.getRol().name(), empleado.getContrasena()});
+        filas.add(new String[]{ci, empleado.getNombre(), empleado.getRol().name(),
+                PasswordHasher.hash(empleado.getContrasena())});
         return motorCSV.escribirCSV(ruta(ArchivosCSV.EMPLEADOS), filas, false);
+    }
+
+    public boolean actualizarEmpleado(String ciOriginal, Empleado empleado) {
+        if (vacio(ciOriginal) || empleado == null || vacio(empleado.getCi())
+                || vacio(empleado.getNombre()) || empleado.getRol() == null
+                || !ValidadorDatos.ciEmpleadoValida(empleado.getCi())
+                || !ValidadorDatos.nombreEmpleadoValido(empleado.getNombre())
+                || (!vacio(empleado.getContrasena())
+                        && !ValidadorDatos.contrasenaValida(empleado.getContrasena()))) {
+            return false;
+        }
+
+        String ci = empleado.getCi().trim();
+        String nombre = empleado.getNombre().trim();
+        List<String[]> filas = leerConCabecera(ArchivosCSV.EMPLEADOS, CABECERA_EMPLEADOS);
+        int indiceObjetivo = -1;
+        for (int i = 1; i < filas.size(); i++) {
+            String[] fila = filas.get(i);
+            if (fila.length > 0 && fila[0].equalsIgnoreCase(ciOriginal.trim())) {
+                indiceObjetivo = i;
+                continue;
+            }
+            if (fila.length > 0 && fila[0].equalsIgnoreCase(ci)) {
+                return false;
+            }
+            if (fila.length > 1 && fila[1].equalsIgnoreCase(nombre)) {
+                return false;
+            }
+        }
+        if (indiceObjetivo < 0 || filas.get(indiceObjetivo).length < 4) {
+            return false;
+        }
+
+        String[] empleadoActual = filas.get(indiceObjetivo);
+        if (Rol.ADMINISTRADOR.name().equalsIgnoreCase(empleadoActual[2])
+                && empleado.getRol() != Rol.ADMINISTRADOR
+                && filas.stream().skip(1).filter(fila -> fila.length > 2
+                        && Rol.ADMINISTRADOR.name().equalsIgnoreCase(fila[2])).count() <= 1) {
+            return false;
+        }
+
+        String[] actualizada = empleadoActual.clone();
+        actualizada[0] = ci;
+        actualizada[1] = nombre;
+        actualizada[2] = empleado.getRol().name();
+        if (!vacio(empleado.getContrasena())) {
+            actualizada[3] = PasswordHasher.hash(empleado.getContrasena());
+        } else {
+            actualizada[3] = PasswordHasher.hashIfNeeded(actualizada[3]);
+        }
+        filas.set(indiceObjetivo, actualizada);
+        return motorCSV.escribirCSV(ruta(ArchivosCSV.EMPLEADOS), filas, false);
+    }
+
+    public boolean restablecerContrasenaEmpleado(String ci, String nuevaContrasena) {
+        if (vacio(ci) || !ValidadorDatos.contrasenaValida(nuevaContrasena)) {
+            return false;
+        }
+        List<String[]> empleados = leerConCabecera(ArchivosCSV.EMPLEADOS, CABECERA_EMPLEADOS);
+        for (int i = 1; i < empleados.size(); i++) {
+            String[] fila = empleados.get(i);
+            if (fila.length < 4 || !fila[0].equalsIgnoreCase(ci.trim())) {
+                continue;
+            }
+            String[] actualizada = fila.clone();
+            actualizada[3] = PasswordHasher.hash(nuevaContrasena);
+            empleados.set(i, actualizada);
+            return motorCSV.escribirCSV(ruta(ArchivosCSV.EMPLEADOS), empleados, false);
+        }
+        return false;
     }
 
     public boolean eliminarEmpleado(String ci) {

@@ -596,6 +596,17 @@
     -fx-font-size: 10px;
     -fx-text-fill: -fx-texto-suave;
 }
+.vendedor-resumen-caja {
+    -fx-background-color: #DFF5E9;
+    -fx-background-radius: 10px;
+    -fx-border-color: #A9DFC2;
+    -fx-border-radius: 10px;
+    -fx-border-width: 1px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 6px 12px;
+    -fx-text-fill: #145A3A;
+}
 .dashboard-badge {
     -fx-font-size: 10px;
     -fx-font-weight: bold;
@@ -670,6 +681,15 @@
 .boton-eliminar-empleado:disabled {
     -fx-opacity: 0.5;
     -fx-cursor: default;
+}
+.boton-ver-contrasena {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 6px 10px;
+}
+.boton-ver-contrasena:selected {
+    -fx-background-color: -fx-primario-claro;
+    -fx-border-color: -fx-primario;
 }
 .empleado-dialog,
 .producto-dialog {
@@ -1130,6 +1150,11 @@
 .tema-oscuro .dashboard-tarjeta-pie,
 .tema-oscuro .dashboard-barra-etiqueta,
 .tema-oscuro .dashboard-barra-fecha { -fx-text-fill: #CFC6E6; }
+.tema-oscuro .vendedor-resumen-caja {
+    -fx-background-color: #244536;
+    -fx-border-color: #3D7659;
+    -fx-text-fill: #B7F7CE;
+}
 .tema-oscuro .dashboard-badge-abierta { -fx-background-color: #1F4635; -fx-text-fill: #5FE3A8; }
 .tema-oscuro .dashboard-badge-cerrada { -fx-background-color: #3A2E52; -fx-text-fill: #CFC6E6; }
 .tema-oscuro .dashboard-actividad-punto { -fx-fill: #5FE3A8; }

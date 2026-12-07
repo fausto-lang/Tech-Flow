@@ -25,7 +25,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Credenciales correctas son válidas")
     void credencialesCorrectas() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw");
         assertTrue(v.verificarUsuario("CI-1", "pw"));
     }
@@ -33,7 +33,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Contraseña incorrecta no es válida")
     void contrasenaIncorrecta() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw");
         assertFalse(v.verificarUsuario("CI-1", "otra"));
     }
@@ -41,19 +41,19 @@ class VerificadorTest {
     @Test
     @DisplayName("Usuario inexistente no es válido")
     void usuarioInexistente() {
-        assertFalse(new Verificador().verificarUsuario("nadie", "pw"));
+        assertFalse(new Verificador(directorio).verificarUsuario("nadie", "pw"));
     }
 
     @Test
     @DisplayName("verificarUsuario con ci null no es válido")
     void verificarConCiNull() {
-        assertFalse(new Verificador().verificarUsuario(null, "pw"));
+        assertFalse(new Verificador(directorio).verificarUsuario(null, "pw"));
     }
 
     @Test
     @DisplayName("verificarUsuario con contraseña null no es válido")
     void verificarConContrasenaNull() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw");
         assertFalse(v.verificarUsuario("CI-1", null));
     }
@@ -61,7 +61,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Registrar de nuevo sobrescribe la contraseña")
     void registrarSobrescribe() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw1");
         v.registrarUsuario("CI-1", "pw2");
         assertTrue(v.verificarUsuario("CI-1", "pw2"));
@@ -70,7 +70,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Registrar con ci null no registra credenciales")
     void registrarConCiNull() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario(null, "pw");
         assertFalse(v.verificarUsuario(null, "pw"));
     }
@@ -78,7 +78,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Registrar con contraseña null no registra credenciales")
     void registrarConContrasenaNull() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", null);
         assertFalse(v.verificarUsuario("CI-1", null));
     }
@@ -86,13 +86,13 @@ class VerificadorTest {
     @Test
     @DisplayName("Un verificador nuevo no conoce a ningún usuario")
     void verificadorNuevoSinUsuarios() {
-        assertFalse(new Verificador().verificarUsuario("CI-1", "pw"));
+        assertFalse(new Verificador(directorio).verificarUsuario("CI-1", "pw"));
     }
 
     @Test
     @DisplayName("Varios usuarios se verifican de forma independiente")
     void variosUsuariosIndependientes() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw1");
         v.registrarUsuario("CI-2", "pw2");
         assertTrue(v.verificarUsuario("CI-2", "pw2"));
@@ -101,7 +101,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Una contraseña vacía es válida si se registró vacía")
     void contrasenaVacia() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "");
         assertTrue(v.verificarUsuario("CI-1", ""));
     }
@@ -109,7 +109,7 @@ class VerificadorTest {
     @Test
     @DisplayName("La contraseña distingue mayúsculas y minúsculas")
     void distingueMayusculas() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "Pw");
         assertFalse(v.verificarUsuario("CI-1", "pw"));
     }
@@ -131,6 +131,23 @@ class VerificadorTest {
                 new String[]{"CI-1", "Cajero", "CAJERO", "pw"}));
         Verificador verificador = new Verificador(directorio);
         assertEquals(Rol.CAJERO, verificador.iniciarSesion("Cajero", "pw", Rol.CAJERO).getRol());
+    }
+
+    @Test
+    @DisplayName("Migra contraseñas legadas a hash y mantiene el inicio de sesión")
+    void migraContrasenaLegadaAlInicializar() {
+        MotorCSV csv = new MotorCSV(directorio);
+        csv.escribirCSV(csv.rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"CI-1", "Cajero", "CAJERO", "pw"}));
+
+        Verificador verificador = new Verificador(directorio);
+
+        assertEquals(Rol.CAJERO, verificador.iniciarSesion("Cajero", "pw", Rol.CAJERO).getRol());
+        String almacenada = csv.leerCSV(csv.rutaDatos("empleado.csv").toString()).get(1)[3];
+        assertTrue(PasswordHasher.isHashed(almacenada));
+        assertTrue(PasswordHasher.matches("pw", almacenada));
+        assertFalse(PasswordHasher.matches("incorrecta", almacenada));
     }
 
     @Test
@@ -158,7 +175,7 @@ class VerificadorTest {
     @Test
     @DisplayName("Los espacios cuentan como parte de la contraseña")
     void espaciosCuentan() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw ");
         assertFalse(v.verificarUsuario("CI-1", "pw"));
     }
@@ -166,7 +183,7 @@ class VerificadorTest {
     @Test
     @DisplayName("El usuario distingue mayúsculas y minúsculas")
     void usuarioDistingueMayusculas() {
-        Verificador v = new Verificador();
+        Verificador v = new Verificador(directorio);
         v.registrarUsuario("CI-1", "pw");
         assertFalse(v.verificarUsuario("ci-1", "pw"));
     }

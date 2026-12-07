@@ -521,7 +521,7 @@ public class VendedorController {
 
     private void actualizarResumenCaja() {
         lblResumenCaja.setText(String.format(Locale.ROOT,
-                "Ventas acumuladas: $%.2f   |   Fondo para vueltos: $%.2f",
+                "Ventas acumuladas: $%.2f%nFondo para vueltos: $%.2f",
                 vendedor.getTotalVentasConfirmadas().doubleValue(),
                 vendedor.getSaldoFondoCambio().doubleValue()));
     }

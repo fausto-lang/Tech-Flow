@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import services.MotorCSV;
+import services.PasswordHasher;
 
 @DisplayName("Integracion de Main")
 class MainTest {
@@ -804,9 +805,12 @@ class MainTest {
     @DisplayName("un empleado creado desde Main queda persistido")
     void altaEmpleadoPersiste() throws Exception {
         ejecutar("1\nadm\nuser\n5\n12345678\nNombre Valido\nclave123\n2\n0\n0\n");
-        String empleados = Files.readString(directorioDatos.resolve("empleado.csv"), StandardCharsets.UTF_8);
+        List<String[]> empleados = new MotorCSV(directorioDatos)
+                .leerCSV(directorioDatos.resolve("empleado.csv").toString());
         assertSalidaContiene("Operacion realizada.");
-        assertTrue(empleados.contains("12345678,Nombre Valido,CAJERO,clave123"));
+        assertEquals("12345678", empleados.get(1)[0]);
+        assertTrue(PasswordHasher.isHashed(empleados.get(1)[3]));
+        assertTrue(PasswordHasher.matches("clave123", empleados.get(1)[3]));
     }
 
     @Test

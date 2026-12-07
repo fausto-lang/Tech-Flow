@@ -1,4 +1,5 @@
 ci,nombre,rol,contrasena
-ADM-001,adm,ADMINISTRADOR,user
-DEMO-VEN-001,Ventas Demo,CAJERO,ventas123
-DEMO-ALM-001,Almacen Demo,ALMACENERO,almacen123
+ADM-001,adm,ADMINISTRADOR,pbkdf2-sha256$600000$qJybmNJl7y/Z/43MOmckfA$WTczjuhPz+m9mYuC6LEYzTMGDb698PErSg2dkQ+jwQM
+DEMO-VEN-001,Ventas Demo,CAJERO,pbkdf2-sha256$600000$MdOxgk/qi9jOXyTU4js4IQ$jzPy+JF6URmxLJdbX3nzOsPxp5onSBNQ6n3M2qBkPQM
+DEMO-ALM-001,Almacen Demo,ALMACENERO,pbkdf2-sha256$600000$3Aa5ap5MykIa4Aiy1sSgzQ$JP/TB6La6xuAPff+LOjpYVNqtjg08oYp4Z7m+a/1qCY
+35165165,Eunice Zurita,CAJERO,pbkdf2-sha256$600000$mkTYkv3/UH8h2VpxW5bhvQ$LDc+A1FrnC/kvVZeRwy8La0YbZ1XCTMivpvuxKkG4Jg

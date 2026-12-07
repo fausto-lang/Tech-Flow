@@ -26,6 +26,7 @@ public class Verificador {
     public Verificador(Path directorioDatos) {
         this.motorCSV = new MotorCSV(directorioDatos);
         inicializarEmpleadosSiNoExisten();
+        migrarContrasenasLegadas();
     }
 
     /** Valida usuario y contraseña sin exigir un rol previamente seleccionado. */
@@ -54,7 +55,7 @@ public class Verificador {
             String[] fila = empleados.get(i);
             if (Math.max(Math.max(ciCol, nombreCol), Math.max(contrasenaCol, rolCol)) >= fila.length
                     || !fila[nombreCol].equalsIgnoreCase(nombre)
-                    || !fila[contrasenaCol].equals(contrasenaIngresada)) {
+                    || !PasswordHasher.matches(contrasenaIngresada, fila[contrasenaCol])) {
                 continue;
             }
             try {
@@ -101,7 +102,32 @@ public class Verificador {
     private void inicializarEmpleadosSiNoExisten() {
         if (!motorCSV.existeArchivo(rutaEmpleados())) {
             motorCSV.inicializarCSV(rutaEmpleados(), new String[]{"ci", "nombre", "rol", "contrasena"});
-            motorCSV.agregarFila(rutaEmpleados(), new String[]{"ADM-001", "adm", "ADMINISTRADOR", "user"});
+            motorCSV.agregarFila(rutaEmpleados(), new String[]{
+                    "ADM-001", "adm", "ADMINISTRADOR", PasswordHasher.hash("user")});
+        }
+    }
+
+    private void migrarContrasenasLegadas() {
+        List<String[]> empleados = motorCSV.leerCSV(rutaEmpleados());
+        if (empleados.isEmpty()) {
+            return;
+        }
+        int contrasenaCol = columna(empleados.get(0), "contrasena");
+        if (contrasenaCol < 0) {
+            return;
+        }
+
+        boolean modificado = false;
+        for (int i = 1; i < empleados.size(); i++) {
+            String[] fila = empleados.get(i);
+            if (contrasenaCol >= fila.length || PasswordHasher.isHashed(fila[contrasenaCol])) {
+                continue;
+            }
+            fila[contrasenaCol] = PasswordHasher.hash(fila[contrasenaCol]);
+            modificado = true;
+        }
+        if (modificado && !motorCSV.escribirCSV(rutaEmpleados(), empleados)) {
+            throw new IllegalStateException("No se pudieron migrar las contraseñas de empleados a hashes.");
         }
     }
 

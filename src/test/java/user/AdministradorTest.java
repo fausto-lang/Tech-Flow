@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import models.Producto;
 import models.Proveedor;
 import services.MotorCSV;
+import services.PasswordHasher;
 
 @DisplayName("administrador")
 class AdministradorTest {
@@ -258,6 +259,17 @@ class AdministradorTest {
     }
 
     @Test
+    @DisplayName("Agregar un empleado persiste la contraseña como hash")
+    void agregarEmpleadoGuardaHashDeContrasena() {
+        Administrador gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO));
+
+        String almacenada = csv().leerCSV(csv().rutaDatos("empleado.csv").toString()).get(1)[3];
+        assertTrue(PasswordHasher.isHashed(almacenada));
+        assertTrue(PasswordHasher.matches("pw1234", almacenada));
+    }
+
+    @Test
     @DisplayName("Agregar un empleado con un nombre de menos de tres letras devuelve false")
     void agregarEmpleadoNombreCortoDevuelveFalse() {
         Administrador gestor = gestor();
@@ -272,6 +284,76 @@ class AdministradorTest {
         Empleado empleado = new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO);
         gestor.anadirEmpleado(empleado);
         assertFalse(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Actualizar empleado conserva su contraseña si no se solicita un cambio")
+    void actualizarEmpleadoConservaContrasenaSiNoSeCambia() {
+        Administrador gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO));
+
+        assertTrue(gestor.actualizarEmpleado(
+                "12345678", new Empleado("12345679", "Beatriz", "", Rol.ALMACENERO)));
+
+        String[] actualizado = csv().leerCSV(csv().rutaDatos("empleado.csv").toString()).get(1);
+        assertEquals("12345679", actualizado[0]);
+        assertEquals("Beatriz", actualizado[1]);
+        assertEquals("ALMACENERO", actualizado[2]);
+        assertTrue(PasswordHasher.matches("pw1234", actualizado[3]));
+    }
+
+    @Test
+    @DisplayName("Actualizar empleado permite establecer una nueva contraseña válida")
+    void actualizarEmpleadoCambiaContrasena() {
+        Administrador gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO));
+
+        assertTrue(gestor.actualizarEmpleado(
+                "12345678", new Empleado("12345678", "Bea", "nueva123", Rol.CAJERO)));
+
+        String[] actualizado = csv().leerCSV(csv().rutaDatos("empleado.csv").toString()).get(1);
+        assertTrue(PasswordHasher.matches("nueva123", actualizado[3]));
+    }
+
+    @Test
+    @DisplayName("Restablecer contraseña guarda un hash verificable")
+    void restablecerContrasenaGuardaHash() {
+        Administrador gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO));
+
+        assertTrue(gestor.restablecerContrasenaEmpleado("12345678", "claveNueva"));
+
+        String almacenada = csv().leerCSV(csv().rutaDatos("empleado.csv").toString()).get(1)[3];
+        assertTrue(PasswordHasher.isHashed(almacenada));
+        assertTrue(PasswordHasher.matches("claveNueva", almacenada));
+        assertFalse(PasswordHasher.matches("pw1234", almacenada));
+    }
+
+    @Test
+    @DisplayName("Actualizar empleado rechaza datos inválidos y duplicados")
+    void actualizarEmpleadoRechazaDatosInvalidosODuplicados() {
+        Administrador gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO));
+        gestor.anadirEmpleado(new Empleado("87654321", "Luis", "pw1234", Rol.ALMACENERO));
+
+        assertFalse(gestor.actualizarEmpleado(
+                "12345678", new Empleado("12", "Bea", "", Rol.CAJERO)));
+        assertFalse(gestor.actualizarEmpleado(
+                "12345678", new Empleado("12345678", "Luis", "", Rol.CAJERO)));
+        assertFalse(gestor.actualizarEmpleado(
+                "NO-EXISTE", new Empleado("12345679", "Beatriz", "", Rol.CAJERO)));
+    }
+
+    @Test
+    @DisplayName("Actualizar empleado no permite quitar el rol del único administrador")
+    void actualizarEmpleadoConservaUltimoAdministrador() {
+        Administrador gestor = gestor();
+        csv().escribirCSV(csv().rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"12345678", "Admin", "ADMINISTRADOR", "pw1234"}));
+
+        assertFalse(gestor.actualizarEmpleado(
+                "12345678", new Empleado("12345678", "Admin", "", Rol.CAJERO)));
     }
 
     @Test

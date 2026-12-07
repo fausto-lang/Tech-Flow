@@ -50,7 +50,7 @@ styleClass="main-window vendedor-window">
             </VBox>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="lblResumenCaja" text="Ventas acumuladas: $0.00 | Fondo para vueltos: $0.00"
-                   styleClass="ventas-total-detalle"/>
+                   styleClass="vendedor-resumen-caja" wrapText="true" maxWidth="400"/>
         </HBox>
 
         <ScrollPane styleClass="role-content-scroll" fitToWidth="true" fitToHeight="true"

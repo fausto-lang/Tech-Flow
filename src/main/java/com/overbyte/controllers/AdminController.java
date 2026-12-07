@@ -932,6 +932,19 @@ public class AdminController {
         btnAnadir.getStyleClass().add("boton-exportar");
         btnAnadir.setOnAction(event -> mostrarDialogoAnadirEmpleado());
 
+        Button btnEditar = new Button("Editar datos");
+        btnEditar.getStyleClass().add("boton-mas");
+        btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnEditar.setOnAction(event ->
+                mostrarDialogoEditarEmpleado(tabla.getSelectionModel().getSelectedItem()));
+
+        Button btnRestablecerContrasena = new Button("Restablecer contraseña");
+        btnRestablecerContrasena.getStyleClass().add("boton-rol");
+        btnRestablecerContrasena.disableProperty().bind(
+                tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnRestablecerContrasena.setOnAction(event ->
+                mostrarDialogoRestablecerContrasena(tabla.getSelectionModel().getSelectedItem()));
+
         Button btnEliminar = new Button("Eliminar seleccionado");
         btnEliminar.getStyleClass().add("boton-eliminar-empleado");
         btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
@@ -942,10 +955,11 @@ public class AdminController {
         btnFondoCambio.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         btnFondoCambio.setOnAction(event -> gestionarFondoVendedor(tabla.getSelectionModel().getSelectedItem()));
 
-        HBox acciones = new HBox(10, btnAnadir, btnFondoCambio, btnEliminar);
+        FlowPane acciones = new FlowPane(8, 8,
+                btnAnadir, btnEditar, btnRestablecerContrasena, btnFondoCambio, btnEliminar);
         acciones.setAlignment(Pos.CENTER_RIGHT);
-        HBox.setHgrow(titulo, Priority.ALWAYS);
         VBox encabezado = new VBox(5, titulo, subtitulo);
+        HBox.setHgrow(encabezado, Priority.ALWAYS);
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
         HBox cabecera = new HBox(12, encabezado, cantidadEmpleados, espacio, acciones);
@@ -973,28 +987,7 @@ public class AdminController {
         ci.setPromptText("8 o 9 dígitos");
         TextField nombre = new TextField();
         nombre.setPromptText("Nombre completo");
-        ComboBox<Rol> rol = new ComboBox<>();
-        rol.getItems().setAll(Rol.values());
-        rol.setPromptText("Selecciona un rol");
-        rol.setMaxWidth(Double.MAX_VALUE);
-        rol.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(Rol valor) {
-                if (valor == null) {
-                    return "";
-                }
-                return switch (valor) {
-                    case ADMINISTRADOR -> "Administrador";
-                    case CAJERO -> "Cajero";
-                    case ALMACENERO -> "Almacenero";
-                };
-            }
-
-            @Override
-            public Rol fromString(String valor) {
-                return null;
-            }
-        });
+        ComboBox<Rol> rol = crearSelectorRol();
         PasswordField contrasena = new PasswordField();
         contrasena.setPromptText("Contraseña");
 
@@ -1053,7 +1046,7 @@ public class AdminController {
             errorFormulario.setVisible(false);
             errorFormulario.setManaged(false);
             try {
-                validarDatosEmpleado(ci.getText(), nombre.getText(), contrasena.getText(), rol.getValue());
+                validarDatosEmpleado(ci.getText(), nombre.getText(), contrasena.getText(), rol.getValue(), true);
                 validarEmpleadoDuplicado(ci.getText().trim(), nombre.getText().trim());
             } catch (ErrorValidacionEmpleado ex) {
                 errorFormulario.setText(ex.getMessage());
@@ -1095,8 +1088,233 @@ public class AdminController {
             Navegador.tarjeta("Añadir empleado", "Los campos marcados con * son obligatorios.", formulario));
     }
 
+    private ComboBox<Rol> crearSelectorRol() {
+        ComboBox<Rol> rol = new ComboBox<>();
+        rol.getItems().setAll(Rol.values());
+        rol.setPromptText("Selecciona un rol");
+        rol.setMaxWidth(Double.MAX_VALUE);
+        rol.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Rol valor) {
+                if (valor == null) {
+                    return "";
+                }
+                return switch (valor) {
+                    case ADMINISTRADOR -> "Administrador";
+                    case CAJERO -> "Cajero";
+                    case ALMACENERO -> "Almacenero";
+                };
+            }
+
+            @Override
+            public Rol fromString(String valor) {
+                return null;
+            }
+        });
+        return rol;
+    }
+
+    private void mostrarDialogoEditarEmpleado(String[] seleccionado) {
+        if (seleccionado == null || seleccionado.length < 4) {
+            return;
+        }
+
+        String ciOriginal = seleccionado[0];
+        TextField ci = new TextField(ciOriginal);
+        ci.setPromptText("8 o 9 dígitos");
+        TextField nombre = new TextField(seleccionado[1]);
+        nombre.setPromptText("Nombre completo");
+        ComboBox<Rol> rol = crearSelectorRol();
+        try {
+            rol.setValue(Rol.valueOf(seleccionado[2].trim().toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException ex) {
+            rol.setValue(null);
+        }
+
+        Label estadoCi = crearEstadoCampo();
+        Label estadoNombre = crearEstadoCampo();
+        Label estadoRol = crearEstadoCampo();
+        Label errorFormulario = new Label();
+        errorFormulario.getStyleClass().add("mensaje");
+        errorFormulario.setWrapText(true);
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+
+        actualizarEstadoCi(ci, estadoCi, ci.getText());
+        actualizarEstadoNombre(nombre, estadoNombre, nombre.getText());
+        actualizarEstadoCampo(rol, estadoRol, rol.getValue() != null,
+                "Selecciona un rol", "Rol seleccionado correctamente");
+
+        ci.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoCi(ci, estadoCi, valor);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        nombre.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoNombre(nombre, estadoNombre, valor);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        rol.valueProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoCampo(rol, estadoRol, valor != null,
+                    "Selecciona un rol", "Rol seleccionado correctamente");
+            limpiarErrorFormulario(errorFormulario);
+        });
+
+        VBox formulario = new VBox(8,
+                campoEmpleado("CI (8 o 9 dígitos)", ci, estadoCi),
+                campoEmpleado("Nombre completo", nombre, estadoNombre),
+                campoEmpleado("Rol", rol, estadoRol),
+                errorFormulario);
+        formulario.getStyleClass().add("producto-dialog-content");
+        Button botonGuardar = new Button("Guardar cambios");
+        botonGuardar.getStyleClass().add("boton-mas");
+        Button botonCancelar = new Button("Cancelar");
+        botonCancelar.getStyleClass().add("boton-rol");
+        HBox botones = new HBox(10, botonGuardar, botonCancelar);
+        botones.setAlignment(Pos.CENTER_RIGHT);
+        formulario.getChildren().add(botones);
+        botonCancelar.setOnAction(event -> Navegador.cerrarOverlay());
+        botonGuardar.setOnAction(event -> {
+            errorFormulario.setVisible(false);
+            errorFormulario.setManaged(false);
+            try {
+                validarDatosEmpleado(ci.getText(), nombre.getText(), "", rol.getValue(), false);
+                validarEmpleadoDuplicado(ci.getText().trim(), nombre.getText().trim(), ciOriginal);
+            } catch (ErrorValidacionEmpleado ex) {
+                errorFormulario.setText(ex.getMessage());
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
+                switch (ex.getCampo()) {
+                    case "ci" -> {
+                        marcarCampoInvalido(ci, estadoCi, ex.getMessage());
+                        ci.requestFocus();
+                    }
+                    case "nombre" -> {
+                        marcarCampoInvalido(nombre, estadoNombre, ex.getMessage());
+                        nombre.requestFocus();
+                    }
+                    case "rol" -> {
+                        marcarCampoInvalido(rol, estadoRol, ex.getMessage());
+                        rol.requestFocus();
+                    }
+                    default -> { }
+                }
+                return;
+            }
+
+            Empleado actualizado = new Empleado(
+                    ci.getText().trim(), nombre.getText().trim(), "", rol.getValue());
+            if (gestor.actualizarEmpleado(ciOriginal, actualizado)) {
+                Navegador.cerrarOverlay();
+                mostrarEmpleados();
+                Navegador.avisar("Empleado actualizado", "Los datos se guardaron correctamente.");
+            } else {
+                errorFormulario.setText("No se pudieron guardar los cambios. Revisa los datos e inténtalo nuevamente.");
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
+            }
+        });
+        Navegador.mostrarOverlay(
+                Navegador.tarjeta("Editar empleado", "Las validaciones se aplican antes de guardar.", formulario));
+    }
+
+    private void mostrarDialogoRestablecerContrasena(String[] seleccionado) {
+        if (seleccionado == null || seleccionado.length < 2) {
+            return;
+        }
+
+        PasswordField nuevaContrasena = new PasswordField();
+        nuevaContrasena.setPromptText("Mínimo 6 caracteres");
+        nuevaContrasena.getStyleClass().add("campo");
+        TextField nuevaContrasenaVisible = new TextField();
+        nuevaContrasenaVisible.setPromptText(nuevaContrasena.getPromptText());
+        nuevaContrasenaVisible.getStyleClass().add("campo");
+        nuevaContrasenaVisible.textProperty().bindBidirectional(nuevaContrasena.textProperty());
+        nuevaContrasenaVisible.setVisible(false);
+        nuevaContrasenaVisible.setManaged(false);
+        ToggleButton alternarVisibilidad = new ToggleButton("◉");
+        alternarVisibilidad.getStyleClass().add("boton-ver-contrasena");
+        alternarVisibilidad.setAccessibleText("Mostrar nueva contraseña");
+        alternarVisibilidad.selectedProperty().addListener((observable, anterior, visible) -> {
+            nuevaContrasena.setVisible(!visible);
+            nuevaContrasena.setManaged(!visible);
+            nuevaContrasenaVisible.setVisible(visible);
+            nuevaContrasenaVisible.setManaged(visible);
+            alternarVisibilidad.setAccessibleText(
+                    visible ? "Ocultar nueva contraseña" : "Mostrar nueva contraseña");
+        });
+        StackPane campoContrasena = new StackPane(nuevaContrasena, nuevaContrasenaVisible);
+        campoContrasena.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(campoContrasena, Priority.ALWAYS);
+        HBox filaContrasena = new HBox(6, campoContrasena, alternarVisibilidad);
+        filaContrasena.setAlignment(Pos.CENTER_LEFT);
+
+        Label estadoContrasena = crearEstadoCampo();
+        Label errorFormulario = new Label();
+        errorFormulario.getStyleClass().add("mensaje");
+        errorFormulario.setWrapText(true);
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+        actualizarEstadoContrasena(nuevaContrasena, estadoContrasena, "");
+        nuevaContrasena.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoContrasena(nuevaContrasena, estadoContrasena, valor);
+            limpiarErrorFormulario(errorFormulario);
+        });
+
+        Label empleado = new Label("Empleado: " + seleccionado[1]);
+        empleado.getStyleClass().add("texto-secundario");
+        VBox formulario = new VBox(8,
+                empleado,
+                campoEmpleado("Nueva contraseña", filaContrasena, estadoContrasena),
+                errorFormulario);
+        formulario.getStyleClass().add("producto-dialog-content");
+        Button botonGuardar = new Button("Guardar contraseña");
+        botonGuardar.getStyleClass().add("boton-mas");
+        Button botonCancelar = new Button("Cancelar");
+        botonCancelar.getStyleClass().add("boton-rol");
+        HBox botones = new HBox(10, botonGuardar, botonCancelar);
+        botones.setAlignment(Pos.CENTER_RIGHT);
+        formulario.getChildren().add(botones);
+        botonCancelar.setOnAction(event -> Navegador.cerrarOverlay());
+        botonGuardar.setOnAction(event -> {
+            errorFormulario.setVisible(false);
+            errorFormulario.setManaged(false);
+            String nueva = nuevaContrasena.getText();
+            if (!ValidadorDatos.contrasenaValida(nueva)) {
+                String detalle = nueva == null || nueva.isEmpty()
+                        ? "La nueva contraseña es obligatoria."
+                        : "La nueva contraseña debe tener al menos 6 caracteres.";
+                marcarCampoInvalido(nuevaContrasena, estadoContrasena, detalle);
+                marcarCampoInvalido(nuevaContrasenaVisible, estadoContrasena, detalle);
+                errorFormulario.setText(detalle);
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
+                nuevaContrasena.requestFocus();
+                return;
+            }
+            if (gestor.restablecerContrasenaEmpleado(seleccionado[0], nueva)) {
+                Navegador.cerrarOverlay();
+                mostrarEmpleados();
+                Navegador.avisar(
+                        "Contraseña restablecida",
+                        "La contraseña nueva se guardó protegida; la anterior no se puede recuperar.");
+            } else {
+                errorFormulario.setText("No se pudo restablecer la contraseña. Inténtalo nuevamente.");
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
+            }
+        });
+        Navegador.mostrarOverlay(Navegador.tarjeta(
+                "Restablecer contraseña",
+                "La contraseña actual no se muestra y no se puede recuperar.",
+                formulario));
+    }
+
     private VBox campoEmpleado(String titulo, Region campo, Label estado) {
-        Label etiqueta = etiquetaCampo(titulo + " *");
+        return campoEmpleado(titulo, campo, estado, true);
+    }
+
+    private VBox campoEmpleado(String titulo, Region campo, Label estado, boolean obligatorio) {
+        Label etiqueta = etiquetaCampo(titulo + (obligatorio ? " *" : ""));
         VBox contenedor = new VBox(4, etiqueta, campo, estado);
         contenedor.setMaxWidth(Double.MAX_VALUE);
         return contenedor;
@@ -1182,7 +1400,8 @@ public class AdminController {
         errorFormulario.setManaged(false);
     }
 
-    private void validarDatosEmpleado(String ci, String nombre, String contrasena, Rol rol)
+    private void validarDatosEmpleado(String ci, String nombre, String contrasena, Rol rol,
+                                      boolean contrasenaObligatoria)
             throws ErrorValidacionEmpleado {
         if (ci == null || ci.isBlank()) {
             throw new ErrorValidacionEmpleado("ci", "Cédula / identificador: este campo es obligatorio.");
@@ -1201,20 +1420,30 @@ public class AdminController {
         if (rol == null) {
             throw new ErrorValidacionEmpleado("rol", "Rol: selecciona una opción para continuar.");
         }
-        if (contrasena == null || contrasena.isEmpty()) {
+        if (contrasenaObligatoria && (contrasena == null || contrasena.isEmpty())) {
             throw new ErrorValidacionEmpleado("contrasena", "Contraseña: este campo es obligatorio.");
         }
-        if (!ValidadorDatos.contrasenaValida(contrasena)) {
+        if (contrasena != null && !contrasena.isEmpty()
+                && !ValidadorDatos.contrasenaValida(contrasena)) {
             throw new ErrorValidacionEmpleado("contrasena",
                 "Contraseña inválida: debe tener al menos 6 caracteres.");
         }
     }
 
     private void validarEmpleadoDuplicado(String ci, String nombre) throws ErrorValidacionEmpleado {
+        validarEmpleadoDuplicado(ci, nombre, null);
+    }
+
+    private void validarEmpleadoDuplicado(String ci, String nombre, String ciExcluida)
+            throws ErrorValidacionEmpleado {
         List<String[]> empleados = motorCSV.leerCSV(
             motorCSV.rutaDatos(ArchivosCSV.EMPLEADOS).toString());
         for (int i = 1; i < empleados.size(); i++) {
             String[] fila = empleados.get(i);
+            if (ciExcluida != null && fila.length > 0
+                    && fila[0].equalsIgnoreCase(ciExcluida)) {
+                continue;
+            }
             if (fila.length > 1 && fila[0].equalsIgnoreCase(ci)) {
                 throw new ErrorValidacionEmpleado("ci",
                     "Cédula / identificador duplicado: ya existe un empleado con ese identificador.");
