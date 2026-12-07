@@ -3,7 +3,6 @@ package com.overbyte.controllers;
 import config.ArchivosCSV;
 import com.overbyte.Navegador;
 import javafx.application.Platform;
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
@@ -336,7 +335,7 @@ public class AdminController {
         }
 
         boolean asignado = gestor.tieneAsignacionFondoCambio(ciVendedor);
-        ChoiceBox<String> tipo = new ChoiceBox<>();
+        ComboBox<String> tipo = new ComboBox<>();
         if (asignado) {
             tipo.getItems().setAll("Reponer fondo", "Retirar y conciliar");
             tipo.setValue("Reponer fondo");
@@ -344,12 +343,20 @@ public class AdminController {
             tipo.getItems().add("Asignar fondo inicial");
             tipo.setValue("Asignar fondo inicial");
         }
+        tipo.setMaxWidth(Double.MAX_VALUE);
         TextField monto = new TextField();
         monto.setPromptText("Importe en moneda (ej. 100.00)");
+        monto.getStyleClass().add("campo");
+        Label etiquetaTipo = new Label("Tipo de movimiento");
+        etiquetaTipo.getStyleClass().add("etiqueta");
+        Label etiquetaMonto = new Label("Importe");
+        etiquetaMonto.getStyleClass().add("etiqueta");
         Label etiquetaSaldo = new Label(String.format(Locale.ROOT, "Disponible para vueltos: $%.2f",
                 saldo.doubleValue()));
+        etiquetaSaldo.getStyleClass().add("total-grande");
         ListView<String> historial = new ListView<>();
-        historial.setPrefHeight(150);
+        historial.setPrefHeight(115);
+        historial.getStyleClass().add("fondo-cambio-historial");
         for (String[] movimiento : gestor.consultarMovimientosFondoCambio(ciVendedor)) {
             String detalle = movimiento[2].equals("VENTA")
                     ? "VENTA " + movimiento[3] + " | Total: $" + movimiento[4]
@@ -364,20 +371,37 @@ public class AdminController {
         }
         Label error = new Label();
         error.getStyleClass().add("mensaje");
-        VBox contenido = new VBox(10,
-                new Label("Cajero: " + filaEmpleado[1] + " (" + ciVendedor + ")"),
-                etiquetaSaldo, tipo, monto, new Label("Movimientos registrados"), historial, error);
-        contenido.setPrefWidth(470);
+        error.setWrapText(true);
+        error.setVisible(false);
+        error.setManaged(false);
+        Label cajero = new Label("Cajero: " + filaEmpleado[1] + " (" + ciVendedor + ")");
+        cajero.getStyleClass().add("texto-secundario");
+        Label etiquetaHistorial = new Label("Movimientos registrados");
+        etiquetaHistorial.getStyleClass().add("etiqueta");
 
-        ButtonType guardar = new ButtonType("Registrar movimiento", ButtonBar.ButtonData.OK_DONE);
-        Dialog<ButtonType> dialogo = new Dialog<>();
-        boolean[] movimientoRegistrado = {false};
-        dialogo.setTitle("Fondo de cambio");
-        dialogo.setHeaderText("Los movimientos quedan registrados en el historial del cajero.");
-        dialogo.getDialogPane().setContent(contenido);
-        dialogo.getDialogPane().getButtonTypes().setAll(guardar, ButtonType.CANCEL);
-        Button botonGuardar = (Button) dialogo.getDialogPane().lookupButton(guardar);
-        botonGuardar.addEventFilter(ActionEvent.ACTION, evento -> {
+        Button botonGuardar = new Button("Registrar movimiento");
+        botonGuardar.getStyleClass().add("boton-principal");
+        Button botonCancelar = new Button("Cancelar");
+        botonCancelar.getStyleClass().add("boton-rol");
+        HBox botones = new HBox(10, botonGuardar, botonCancelar);
+        botones.setAlignment(Pos.CENTER_RIGHT);
+
+        VBox contenido = new VBox(8,
+                cajero, etiquetaSaldo, etiquetaTipo, tipo, etiquetaMonto, monto,
+                etiquetaHistorial, historial, error, botones);
+        contenido.getStyleClass().add("empleado-dialog-content");
+        contenido.setMaxWidth(Double.MAX_VALUE);
+
+        Runnable limpiarError = () -> {
+            error.setText("");
+            error.setVisible(false);
+            error.setManaged(false);
+        };
+        tipo.valueProperty().addListener((observable, anterior, nuevo) -> limpiarError.run());
+        monto.textProperty().addListener((observable, anterior, nuevo) -> limpiarError.run());
+
+        botonCancelar.setOnAction(evento -> Navegador.cerrarOverlay());
+        botonGuardar.setOnAction(evento -> {
             BigDecimal importe;
             try {
                 importe = CajaVendedor.normalizarMonto(
@@ -387,10 +411,20 @@ public class AdminController {
             }
             if (importe == null || importe.signum() <= 0) {
                 error.setText("Ingresa un importe válido con hasta dos decimales.");
-                evento.consume();
+                error.setVisible(true);
+                error.setManaged(true);
+                monto.requestFocus();
                 return;
             }
-            boolean actualizado = switch (tipo.getValue()) {
+            String movimiento = tipo.getValue();
+            if (movimiento == null) {
+                error.setText("Selecciona el tipo de movimiento.");
+                error.setVisible(true);
+                error.setManaged(true);
+                tipo.requestFocus();
+                return;
+            }
+            boolean actualizado = switch (movimiento) {
                 case "Asignar fondo inicial" -> gestor.asignarFondoCambio(ciVendedor, importe);
                 case "Reponer fondo" -> gestor.reponerFondoCambio(ciVendedor, importe);
                 case "Retirar y conciliar" -> gestor.retirarFondoCambio(ciVendedor, importe);
@@ -398,15 +432,18 @@ public class AdminController {
             };
             if (!actualizado) {
                 error.setText("No se pudo registrar: revisa el saldo disponible y el historial del cajero.");
-                evento.consume();
+                error.setVisible(true);
+                error.setManaged(true);
             } else {
-                movimientoRegistrado[0] = true;
+                Navegador.cerrarOverlay();
+                Navegador.avisar("Fondo de cambio", "Movimiento registrado correctamente.");
             }
         });
-        dialogo.showAndWait();
-        if (movimientoRegistrado[0]) {
-            Navegador.avisar("Fondo de cambio", "Movimiento registrado correctamente.");
-        }
+        monto.setOnAction(evento -> botonGuardar.fire());
+        Navegador.mostrarOverlay(Navegador.tarjeta(
+                "Fondo de cambio",
+                "Administra el fondo asignado al cajero y consulta sus movimientos.",
+                contenido));
     }
 
     /* ----------- VENTAS ----------- */

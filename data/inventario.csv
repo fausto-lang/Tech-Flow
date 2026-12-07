@@ -1,6 +1,6 @@
 idProducto,nombre,marca,categoria,descripcion,precioEntrada,precioVenta,stock
 Prod-01,Auriculares Inalámbricos Pro,Sony,Audio,Auriculares de diadema con cancelación de ruido activa y Bluetooth 5.2,299.99,389.99,5
-Prod-02,Smartphone Apex X1,Samsung,Celulares,"Pantalla AMOLED de 6.5 pulgadas, 128GB de almacenamiento y cámara triple",799.00,1038.70,1
+Prod-02,Smartphone Apex X1,Samsung,Celulares,"Pantalla AMOLED de 6.5 pulgadas, 128GB de almacenamiento y cámara triple",799.00,1038.70,0
 Prod-03,Laptop UltraBook,Lenovo,Computación,"Procesador de alto rendimiento, 16GB RAM y diseño ultradelgado",1299.00,1688.70,3
 Prod-04,Parlante Bluetooth BassGo,JBL,Audio,"Resistente al agua IPX7, 12 horas de reproducción continua y sonido envolvente",129.00,167.70,17
 Prod-05,Disco Duro Externo 1TB SSD,Kingston,Almacenamiento,Unidad de estado sólido portátil USB-C de alta velocidad y 1TB,99.99,129.99,15

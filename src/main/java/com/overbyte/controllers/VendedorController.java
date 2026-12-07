@@ -28,7 +28,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 public class VendedorController {
 
@@ -465,19 +464,18 @@ public class VendedorController {
             return;
         }
         BigDecimal saldoFondo = vendedor.getSaldoFondoCambio();
-        TextInputDialog dialogoPago = new TextInputDialog();
-        dialogoPago.setTitle("Cobro de venta");
-        dialogoPago.setHeaderText(String.format(Locale.ROOT,
+        String resumenCobro = String.format(Locale.ROOT,
                 "Total: $%.2f | Fondo disponible para vueltos: $%.2f",
-                total.doubleValue(), saldoFondo.doubleValue()));
-        dialogoPago.setContentText("Monto recibido en efectivo:");
-        Optional<String> entrada = dialogoPago.showAndWait();
-        if (entrada.isEmpty()) {
-            return;
-        }
+                total.doubleValue(), saldoFondo.doubleValue());
+        Navegador.pedirTexto("Cobro de venta", resumenCobro, "Monto recibido en efectivo",
+                entrada -> procesarCobroVenta(nombreCliente, total, saldoFondo, entrada));
+    }
+
+    private void procesarCobroVenta(String nombreCliente, BigDecimal total,
+                                    BigDecimal saldoFondo, String entrada) {
         BigDecimal recibido;
         try {
-            recibido = new BigDecimal(entrada.get().trim().replace(',', '.'))
+            recibido = new BigDecimal(entrada.trim().replace(',', '.'))
                     .setScale(2, RoundingMode.UNNECESSARY);
         } catch (NumberFormatException | ArithmeticException ex) {
             mostrarMensaje("Ingresa un monto válido con hasta dos decimales.");

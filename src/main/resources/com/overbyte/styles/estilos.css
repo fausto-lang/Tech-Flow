@@ -903,6 +903,22 @@
     -fx-text-alignment: center;
     -fx-max-width: 330px;
 }
+.fondo-cambio-historial {
+    -fx-background-color: -fx-panel;
+    -fx-control-inner-background: -fx-panel;
+    -fx-border-color: -fx-rejilla;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+.fondo-cambio-historial .list-cell {
+    -fx-background-color: -fx-panel;
+    -fx-text-fill: -fx-texto;
+    -fx-padding: 7px 9px;
+}
+.fondo-cambio-historial .list-cell:filled:selected {
+    -fx-background-color: -fx-primario-claro;
+    -fx-text-fill: -fx-texto;
+}
 .caja-dialog-status {
     -fx-background-radius: 14px;
     -fx-font-size: 10px;
