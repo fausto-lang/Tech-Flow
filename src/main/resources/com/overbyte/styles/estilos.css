@@ -275,8 +275,12 @@
     -fx-font-weight: bold;
     -fx-text-fill: -fx-primario-oscuro;
 }
-.boton-buscar-producto {
-    -fx-min-height: 40px;
+.paginacion-productos {
+    -fx-padding: 5 0 0 0;
+}
+.paginacion-productos .label {
+    -fx-font-size: 11px;
+    -fx-text-fill: -fx-texto-suave;
 }
 .comprador-panel {
     -fx-background-color: #FBF9FD;

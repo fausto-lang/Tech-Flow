@@ -31,6 +31,8 @@ import java.util.Optional;
 
 public class VendedorController {
 
+    private static final int PRODUCTOS_POR_PAGINA = 50;
+
     @FXML
     private TextField campoBusqueda;
 
@@ -83,6 +85,15 @@ public class VendedorController {
     private VBox tablaProductos;
 
     @FXML
+    private Label lblPaginacionProductos;
+
+    @FXML
+    private Button btnPaginaAnterior;
+
+    @FXML
+    private Button btnPaginaSiguiente;
+
+    @FXML
     private VBox tablaCarrito;
 
     private Empleado empleado;
@@ -90,6 +101,8 @@ public class VendedorController {
     private MotorCSV motorCSV;
 
     private final Map<String, Integer> carrito = new LinkedHashMap<>();
+    private final List<Producto> catalogoProductos = new ArrayList<>();
+    private int paginaProductos;
 
     public void setEmpleado(Empleado empleado) {
         this.empleado = empleado;
@@ -101,12 +114,17 @@ public class VendedorController {
         this.motorCSV = new MotorCSV();
         etiquetaVendedor.setText("Cajero: " + empleado.getNombre());
         actualizarResumenCaja();
+        recargarCatalogoProductos();
     }
 
     @FXML
     private void initialize() {
         mostrarMensaje("");
         inicializarValidacionesCliente();
+        campoBusqueda.textProperty().addListener((observable, anterior, valor) -> {
+            paginaProductos = 0;
+            actualizarListaProductos();
+        });
         actualizarTotalCarrito();
         AyudasUI.animarNavegacion(navNuevaVenta);
         AyudasUI.animarNavegacion(navCarrito);
@@ -123,6 +141,9 @@ public class VendedorController {
     @FXML
     private void mostrarNuevaVenta() {
         mostrarSeccion(vistaNuevaVenta, navNuevaVenta, "Nueva venta");
+        if (vendedor != null) {
+            recargarCatalogoProductos();
+        }
     }
 
     @FXML
@@ -148,16 +169,39 @@ public class VendedorController {
 
     @FXML
     private void buscarProducto() {
+        paginaProductos = 0;
+        actualizarListaProductos();
+    }
+
+    private void recargarCatalogoProductos() {
+        catalogoProductos.clear();
+        if (vendedor != null) {
+            catalogoProductos.addAll(vendedor.listarProductos());
+        }
+        paginaProductos = 0;
+        actualizarListaProductos();
+    }
+
+    private void actualizarListaProductos() {
         tablaProductos.getChildren().clear();
         mostrarMensaje("");
 
-        String termino = campoBusqueda.getText().trim();
-        if (termino.isEmpty()) {
-            mostrarMensaje("Escribe un código, nombre o marca para buscar.");
+        if (vendedor == null) {
             return;
         }
 
-        // Cabecera
+        String termino = campoBusqueda.getText() == null
+                ? "" : campoBusqueda.getText().trim().toLowerCase(Locale.ROOT);
+        List<Producto> resultados = new ArrayList<>();
+        for (Producto producto : catalogoProductos) {
+            if (termino.isEmpty()
+                    || producto.getIdProducto().toLowerCase(Locale.ROOT).contains(termino)
+                    || producto.getNombre().toLowerCase(Locale.ROOT).contains(termino)
+                    || producto.getMarca().toLowerCase(Locale.ROOT).contains(termino)) {
+                resultados.add(producto);
+            }
+        }
+
         GridPane cabecera = crearCuadriculaProductos();
         cabecera.getStyleClass().add("fila-cabecera");
         agregarCelda(cabecera, new Label("ID"), 0);
@@ -169,17 +213,57 @@ public class VendedorController {
         agregarCelda(cabecera, new Label(""), 6);
         tablaProductos.getChildren().add(cabecera);
 
-        Map<String, Object> resultados = vendedor.buscarPorRazon(termino);
+        int paginas = resultados.isEmpty()
+                ? 0 : (resultados.size() - 1) / PRODUCTOS_POR_PAGINA + 1;
+        paginaProductos = paginas == 0 ? 0 : Math.min(paginaProductos, paginas - 1);
+        actualizarPaginacion(resultados.size(), paginas);
+
         if (resultados.isEmpty()) {
-            mostrarMensaje("No se encontraron productos.");
+            mostrarMensaje(termino.isEmpty()
+                    ? "No hay productos registrados en el inventario."
+                    : "No se encontraron productos.");
             return;
         }
-        for (String idProducto : resultados.keySet()) {
-            Producto producto = vendedor.buscarEnInventario(idProducto);
-            if (producto != null) {
-                agregarFilaProducto(tablaProductos, producto);
-            }
+
+        for (Producto producto : obtenerPaginaProductos(resultados, paginaProductos)) {
+            agregarFilaProducto(tablaProductos, producto);
         }
+    }
+
+    static List<Producto> obtenerPaginaProductos(List<Producto> productos, int pagina) {
+        if (productos.isEmpty() || pagina < 0 || pagina > (productos.size() - 1) / PRODUCTOS_POR_PAGINA) {
+            return List.of();
+        }
+        int inicio = pagina * PRODUCTOS_POR_PAGINA;
+        int fin = Math.min(inicio + PRODUCTOS_POR_PAGINA, productos.size());
+        return productos.subList(inicio, fin);
+    }
+
+    private void actualizarPaginacion(int totalProductos, int paginas) {
+        if (totalProductos == 0) {
+            lblPaginacionProductos.setText("0 productos");
+            btnPaginaAnterior.setDisable(true);
+            btnPaginaSiguiente.setDisable(true);
+            return;
+        }
+        lblPaginacionProductos.setText(String.format(Locale.ROOT,
+                "Página %d de %d · %d productos", paginaProductos + 1, paginas, totalProductos));
+        btnPaginaAnterior.setDisable(paginaProductos == 0);
+        btnPaginaSiguiente.setDisable(paginaProductos >= paginas - 1);
+    }
+
+    @FXML
+    private void paginaAnteriorProductos() {
+        if (paginaProductos > 0) {
+            paginaProductos--;
+            actualizarListaProductos();
+        }
+    }
+
+    @FXML
+    private void paginaSiguienteProductos() {
+        paginaProductos++;
+        actualizarListaProductos();
     }
 
     private void agregarFilaProducto(VBox contenedor, Producto producto) {

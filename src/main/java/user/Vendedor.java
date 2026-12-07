@@ -1,6 +1,5 @@
 package user;
 
-import config.ArchivosCSV;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
@@ -15,9 +14,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import config.ArchivosCSV;
 import models.Producto;
-import services.MotorCSV;
 import services.CajaVendedor;
+import services.MotorCSV;
 import services.ValidadorDatos;
 
 /** Cajero responsable de preparar proformas, confirmar ventas y emitir facturas. */
@@ -399,15 +399,34 @@ public class Vendedor extends Empleado {
             }
             if (fila[0].equalsIgnoreCase(termino) || fila[1].toLowerCase().contains(termino.toLowerCase())
                     || fila[2].toLowerCase().contains(termino.toLowerCase())) {
-                try {
-                    return new Producto(fila[0], fila[1], Double.parseDouble(fila[5]),
-                            Double.parseDouble(fila[6]), fila[4], Integer.parseInt(fila[7]), fila[2], fila[3]);
-                } catch (NumberFormatException e) {
-                    return null;
-                }
+                return productoDesdeFila(fila);
             }
         }
         return null;
+    }
+
+    /** Lee el catálogo una sola vez para que la vista pueda filtrar y paginar en memoria. */
+    public List<Producto> listarProductos() {
+        List<Producto> productos = new ArrayList<>();
+        for (String[] fila : motorCSV.leerCSV(ruta(ArchivosCSV.INVENTARIO))) {
+            Producto producto = productoDesdeFila(fila);
+            if (producto != null) {
+                productos.add(producto);
+            }
+        }
+        return productos;
+    }
+
+    private Producto productoDesdeFila(String[] fila) {
+        if (fila == null || fila.length < 8 || fila[0].equalsIgnoreCase("idProducto")) {
+            return null;
+        }
+        try {
+            return new Producto(fila[0], fila[1], Double.parseDouble(fila[5]),
+                    Double.parseDouble(fila[6]), fila[4], Integer.parseInt(fila[7]), fila[2], fila[3]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** Construye una factura legible para una orden, incluyendo sus líneas y total. */

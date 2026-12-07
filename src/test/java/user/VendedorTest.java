@@ -59,6 +59,17 @@ class VendedorTest {
     }
 
     @Test
+    @DisplayName("El catálogo del vendedor lista productos sin incluir la cabecera CSV")
+    void listarProductosDevuelveProductosDelInventario() {
+        Vendedor vendedor = vendedor();
+
+        List<Producto> productos = vendedor.listarProductos();
+
+        assertEquals(1, productos.size());
+        assertEquals("P1", productos.get(0).getIdProducto());
+    }
+
+    @Test
     @DisplayName("Vendedor es un Empleado")
     void esUnEmpleado() {
         assertTrue(vendedor() instanceof Empleado);
