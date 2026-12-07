@@ -12,6 +12,14 @@ public final class ValidadorDatos {
     }
 
     public static boolean nombreEmpleadoValido(String nombre) {
+        return nombreConMinimoTresLetras(nombre);
+    }
+
+    public static boolean nombreProveedorValido(String nombre) {
+        return nombreConMinimoTresLetras(nombre);
+    }
+
+    private static boolean nombreConMinimoTresLetras(String nombre) {
         return textoValido(nombre)
                 && nombre.codePoints().filter(Character::isLetter).count() >= 3;
     }
@@ -36,6 +44,12 @@ public final class ValidadorDatos {
         if (identificador == null) return false;
         String valor = identificador.trim();
         return valor.matches("[A-Za-z0-9-]{7,9}");
+    }
+
+    public static boolean codigoProveedorValido(String codigo) {
+        if (codigo == null) return false;
+        String valor = codigo.trim();
+        return identificadorValido(valor) || valor.matches("PROV-[A-Za-z0-9]{1,8}");
     }
 
     public static boolean ciEmpleadoValida(String ci) {

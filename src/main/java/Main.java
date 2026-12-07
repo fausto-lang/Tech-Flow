@@ -439,34 +439,65 @@ public class Main {
         String id = leerTexto(scanner, "ID del proveedor: ");
         String nombre = leerTexto(scanner, "Nombre del proveedor: ");
         String contactoTexto = leerTexto(scanner, "Telefono/contacto numerico: ");
-        if (nombre.isBlank() && contactoTexto.isBlank()) {
-            System.out.println("El nombre del proveedor es obligatorio.");
-            return;
-        }
         if (nombre.isBlank()) {
-            try {
-                Integer.parseInt(contactoTexto);
-            } catch (NumberFormatException e) {
-                informar(false);
-                return;
-            }
             System.out.println("El nombre del proveedor es obligatorio.");
+            informar(false);
             return;
         }
         if (contactoTexto.isBlank()) {
             System.out.println("El contacto del proveedor es obligatorio.");
+            informar(false);
+            return;
+        }
+        if (id.isBlank()) {
+            System.out.println("El codigo del proveedor es obligatorio.");
+            informar(false);
+            return;
+        }
+        if (!ValidadorDatos.codigoProveedorValido(id)) {
+            System.out.println("El codigo del proveedor no tiene un formato valido.");
+            informar(false);
+            return;
+        }
+        if (!ValidadorDatos.nombreProveedorValido(nombre)) {
+            System.out.println("El nombre debe contener al menos tres letras y no incluir simbolos invalidos.");
+            informar(false);
+            return;
+        }
+        if (!contactoTexto.matches("\\d+")) {
+            System.out.println("El contacto debe contener solo numeros.");
+            informar(false);
+            return;
+        }
+        if (contactoTexto.length() < 7) {
+            System.out.println("El telefono debe tener al menos siete digitos.");
+            informar(false);
+            return;
+        }
+        if (contactoTexto.length() > 10) {
+            System.out.println("El telefono no debe superar diez digitos.");
+            informar(false);
             return;
         }
         final int contacto;
         try {
             contacto = Integer.parseInt(contactoTexto);
         } catch (NumberFormatException e) {
+            System.out.println("El telefono excede el maximo numerico que admite el sistema.");
             informar(false);
             return;
         }
-        boolean valido = id.matches("[A-Za-z0-9-]{2,}") && ValidadorDatos.textoValido(nombre)
-                && String.valueOf(contacto).length() >= 7 && String.valueOf(contacto).length() <= 15;
-        informar(valido && gestor.anadirProveedor(new models.Proveedor(nombre, id, contacto)));
+        if (!ValidadorDatos.telefonoValido(contacto)) {
+            System.out.println("El telefono debe ser un numero positivo valido.");
+            informar(false);
+            return;
+        }
+        if (!gestor.anadirProveedor(new models.Proveedor(nombre, id, contacto))) {
+            System.out.println("No se pudo guardar: el codigo puede estar duplicado.");
+            informar(false);
+            return;
+        }
+        informar(true);
     }
 
     private static Producto pedirProducto(Scanner scanner) {

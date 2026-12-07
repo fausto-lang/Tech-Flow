@@ -7,6 +7,7 @@
 - Se añadió la edición de un producto seleccionado, conservando la opción de eliminar productos.
 - La edición valida los datos del producto y exige que el precio de venta sea mayor que el precio de compra.
 - Se incorporaron validaciones para los datos de trabajadores, incluyendo el formato y la longitud de la CI, y un mínimo de tres letras en el nombre.
+- El alta de proveedores muestra errores específicos por campo, exige un nombre con al menos tres letras y un teléfono numérico de 7 a 10 dígitos; la lógica de guardado valida también estos datos y acepta el código generado.
 
 ## Vendedores y control de caja
 

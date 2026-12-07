@@ -564,6 +564,14 @@ class AdministradorTest {
     }
 
     @Test
+    @DisplayName("Rechaza un proveedor con nombre de menos de tres letras")
+    public void rechazaProveedorConNombreCorto() {
+        Administrador gestor = gestor();
+        Proveedor proveedor = new Proveedor("AB", "PROV-X", 70123456);
+        assertFalse(gestor.anadirProveedor(proveedor));
+    }
+
+    @Test
     @DisplayName("Rechaza un producto con nombre simbolico")
     public void rechazaProductoConNombreSimbolico() {
         Administrador gestor = gestor();

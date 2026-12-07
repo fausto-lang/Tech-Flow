@@ -119,6 +119,22 @@ public class ValidadorDatosTest {
     }
 
     @Test
+    @DisplayName("El nombre del proveedor requiere al menos tres letras")
+    public void nombreProveedorRequiereTresLetras() {
+        assertFalse(ValidadorDatos.nombreProveedorValido("AB"));
+        assertTrue(ValidadorDatos.nombreProveedorValido("ACME"));
+        assertFalse(ValidadorDatos.nombreProveedorValido("@@@"));
+    }
+
+    @Test
+    @DisplayName("El código generado de proveedor es válido aunque supere nueve caracteres")
+    public void codigoProveedorGeneradoEsValido() {
+        assertTrue(ValidadorDatos.codigoProveedorValido("PROV-A1B2C3D4"));
+        assertTrue(ValidadorDatos.codigoProveedorValido("PROV-X"));
+        assertFalse(ValidadorDatos.codigoProveedorValido("PROV-ESPACIO INVALIDO"));
+    }
+
+    @Test
     @DisplayName("El nombre del cliente requiere al menos nombre y apellido")
     public void nombreCompletoClienteRequiereDosPalabrasValidas() {
         assertTrue(ValidadorDatos.nombreCompletoClienteValido("Ana María Núñez"));

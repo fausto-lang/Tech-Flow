@@ -193,8 +193,8 @@ public class Administrador extends Empleado {
 
     public boolean anadirProveedor(Proveedor proveedor) {
         if (proveedor == null || vacio(proveedor.getCodigoProveedor()) || vacio(proveedor.getNombreProveedor())
-                || !ValidadorDatos.textoValido(proveedor.getNombreProveedor())
-                || !ValidadorDatos.identificadorValido(proveedor.getCodigoProveedor())
+                || !ValidadorDatos.nombreProveedorValido(proveedor.getNombreProveedor())
+                || !ValidadorDatos.codigoProveedorValido(proveedor.getCodigoProveedor())
                 || !ValidadorDatos.telefonoValido(proveedor.getContactoProveedor())) {
             return false;
         }

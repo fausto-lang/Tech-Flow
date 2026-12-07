@@ -1262,6 +1262,12 @@ public class AdminController {
         return contenedor;
     }
 
+    private VBox campoEnDialogo(String titulo, Region campo, Label estado) {
+        VBox contenedor = campoEnDialogo(titulo, campo);
+        contenedor.getChildren().add(estado);
+        return contenedor;
+    }
+
     private void editarProductoSeleccionado(TableView<String[]> tabla) {
         String[] seleccionado = tabla.getSelectionModel().getSelectedItem();
         if (seleccionado == null || seleccionado.length < 8) {
@@ -1470,10 +1476,24 @@ public class AdminController {
         TextField contacto = new TextField();
         contacto.setPromptText("Teléfono de contacto");
 
+        Label estadoCodigo = new Label();
+        Label estadoNombre = new Label();
+        Label estadoContacto = new Label();
+        actualizarEstadoCodigoProveedor(codigo, estadoCodigo);
+        actualizarEstadoNombreProveedor(nombre, estadoNombre);
+        actualizarEstadoContactoProveedor(contacto, estadoContacto);
+
+        Label errorFormulario = new Label();
+        errorFormulario.getStyleClass().add("mensaje");
+        errorFormulario.setWrapText(true);
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+
         VBox formulario = new VBox(8,
-            campoEnDialogo("ID generado automáticamente", codigo),
-            campoEnDialogo("Nombre", nombre),
-            campoEnDialogo("Teléfono de contacto", contacto)
+            campoEnDialogo("ID generado automáticamente", codigo, estadoCodigo),
+            campoEnDialogo("Nombre o razón social", nombre, estadoNombre),
+            campoEnDialogo("Teléfono de contacto", contacto, estadoContacto),
+            errorFormulario
         );
         formulario.getStyleClass().add("empleado-dialog-content");
         Button botonGuardar = new Button("Guardar proveedor");
@@ -1483,32 +1503,125 @@ public class AdminController {
         HBox botonesPr = new HBox(10, botonGuardar, botonCancelarPr);
         botonesPr.setAlignment(Pos.CENTER_RIGHT);
         formulario.getChildren().add(botonesPr);
+
+        nombre.textProperty().addListener((obs, anterior, actual) -> {
+            actualizarEstadoNombreProveedor(nombre, estadoNombre);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        contacto.textProperty().addListener((obs, anterior, actual) -> {
+            actualizarEstadoContactoProveedor(contacto, estadoContacto);
+            limpiarErrorFormulario(errorFormulario);
+        });
+
         botonCancelarPr.setOnAction(e -> Navegador.cerrarOverlay());
         botonGuardar.setOnAction(e -> {
-            if (nombre.getText().isBlank() || contacto.getText().isBlank()) {
-                Navegador.avisar("Datos incompletos", "Completa el nombre y teléfono.");
+            actualizarEstadoCodigoProveedor(codigo, estadoCodigo);
+            actualizarEstadoNombreProveedor(nombre, estadoNombre);
+            actualizarEstadoContactoProveedor(contacto, estadoContacto);
+            limpiarErrorFormulario(errorFormulario);
+            if (!validarCampoProveedor(codigo, estadoCodigo, errorFormulario)
+                    || !validarCampoProveedor(nombre, estadoNombre, errorFormulario)
+                    || !validarCampoProveedor(contacto, estadoContacto, errorFormulario)) {
                 return;
             }
-            Proveedor proveedor;
+
+            int telefono;
             try {
-                int telefono = Integer.parseInt(contacto.getText().trim());
-                if (telefono <= 0) throw new NumberFormatException();
-                proveedor = new Proveedor(nombre.getText().trim(), codigo.getText().trim(), telefono);
+                telefono = Integer.parseInt(contacto.getText().trim());
             } catch (NumberFormatException ex) {
-                Navegador.avisar("Teléfono inválido",
-                    "Ingresa un teléfono numérico positivo dentro del rango permitido.");
+                actualizarEstadoCampo(contacto, estadoContacto, false,
+                    "El teléfono excede el máximo numérico que admite el sistema.",
+                    "Teléfono válido");
+                validarCampoProveedor(contacto, estadoContacto, errorFormulario);
                 return;
             }
-            Navegador.cerrarOverlay();
+
+            Proveedor proveedor = new Proveedor(
+                nombre.getText().trim(), codigo.getText().trim(), telefono);
             if (gestor.anadirProveedor(proveedor)) {
+                Navegador.cerrarOverlay();
                 mostrarProveedores();
                 Navegador.avisar("Proveedor añadido", "El proveedor se registró correctamente.");
             } else {
-                Navegador.avisar("No se pudo añadir", "Verifica los datos e inténtalo nuevamente.");
+                errorFormulario.setText(
+                    "No se pudo guardar el proveedor. El código puede estar duplicado o hubo un error al guardar.");
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
             }
         });
         Navegador.mostrarOverlay(
             Navegador.tarjeta("Añadir proveedor", "Completa los datos del proveedor.", formulario));
+    }
+
+    private void actualizarEstadoCodigoProveedor(TextField codigo, Label estado) {
+        String valor = codigo.getText() == null ? "" : codigo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(codigo, estado, false,
+                "No se pudo generar el código del proveedor.", "Código generado");
+        } else if (!ValidadorDatos.codigoProveedorValido(valor)) {
+            actualizarEstadoCampo(codigo, estado, false,
+                "El código generado no tiene un formato válido.", "Código generado");
+        } else {
+            actualizarEstadoCampo(codigo, estado, true, "", "Código válido");
+        }
+    }
+
+    private void actualizarEstadoNombreProveedor(TextField campo, Label estado) {
+        String valor = campo.getText() == null ? "" : campo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                "El nombre del proveedor es obligatorio.", "Campo obligatorio");
+        } else if (!ValidadorDatos.textoValido(valor)) {
+            actualizarEstadoCampo(campo, estado, false,
+                "Usa letras y espacios; no incluyas símbolos no permitidos.", "Nombre válido");
+        } else if (!ValidadorDatos.nombreProveedorValido(valor)) {
+            actualizarEstadoCampo(campo, estado, false,
+                "El nombre debe contener al menos tres letras.", "Nombre válido");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Nombre válido");
+        }
+    }
+
+    private void actualizarEstadoContactoProveedor(TextField campo, Label estado) {
+        String valor = campo.getText() == null ? "" : campo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                "El teléfono de contacto es obligatorio.", "Campo obligatorio");
+        } else if (!valor.matches("\\d+")) {
+            actualizarEstadoCampo(campo, estado, false,
+                "El teléfono solo debe contener números.", "Teléfono válido");
+        } else if (valor.length() < 7) {
+            actualizarEstadoCampo(campo, estado, false,
+                "El teléfono debe tener al menos siete dígitos.", "Teléfono válido");
+        } else if (valor.length() > 10) {
+            actualizarEstadoCampo(campo, estado, false,
+                "El teléfono no debe superar diez dígitos.", "Teléfono válido");
+        } else {
+            try {
+                int numero = Integer.parseInt(valor);
+                if (!ValidadorDatos.telefonoValido(numero)) {
+                    actualizarEstadoCampo(campo, estado, false,
+                        "El teléfono debe ser un número positivo válido.", "Teléfono válido");
+                } else {
+                    actualizarEstadoCampo(campo, estado, true, "", "Teléfono válido");
+                }
+            } catch (NumberFormatException ex) {
+                actualizarEstadoCampo(campo, estado, false,
+                    "El teléfono excede el máximo numérico que admite el sistema.",
+                    "Teléfono válido");
+            }
+        }
+    }
+
+    private boolean validarCampoProveedor(Region campo, Label estado, Label errorFormulario) {
+        if (estado.getStyleClass().contains("estado-campo-valido")) {
+            return true;
+        }
+        errorFormulario.setText(estado.getText());
+        errorFormulario.setVisible(true);
+        errorFormulario.setManaged(true);
+        campo.requestFocus();
+        return false;
     }
 
     private void eliminarProveedorSeleccionado(TableView<String[]> tabla) {
