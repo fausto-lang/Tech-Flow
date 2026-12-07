@@ -181,6 +181,14 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("el menu de administrador permite eliminar pero no añadir productos")
+    void menuAdministradorSoloEliminaProductos() {
+        ejecutar("1\nadm\nuser\n0\n0\n");
+        assertSalidaContiene("9 Baja producto");
+        assertSalidaNoContiene("Alta producto");
+    }
+
+    @Test
     @DisplayName("recupera un entero invalido en el menu de administrador")
     void enteroInvalidoAdministrador() {
         ejecutar("1\nadm\nuser\ntexto\n0\n0\n");
@@ -190,7 +198,7 @@ class MainTest {
     @Test
     @DisplayName("ejecuta los reportes del administrador sin datos")
     void reportesAdministradorSinDatos() {
-        ejecutar("1\nadm\nuser\n3\n4\n12\n0\n0\n");
+        ejecutar("1\nadm\nuser\n3\n4\n11\n0\n0\n");
         assertSalidaContiene("Ingresos confirmados:", "--- INVENTARIO ---", "Entradas hoy:");
     }
 
@@ -246,7 +254,7 @@ class MainTest {
     @Test
     @DisplayName("un nombre de empleado solo con numeros debe ser rechazado")
     void nombreEmpleadoSoloNumerosEsRechazado() {
-        ejecutar("1\nadm\nuser\n5\nCI-TEST-001\n123456\nclave123\n1\n0\n0\n");
+        ejecutar("1\nadm\nuser\n5\n12345678\n123456\nclave123\n1\n0\n0\n");
         assertSalidaContiene("No se pudo completar la operacion.");
     }
 
@@ -413,8 +421,9 @@ class MainTest {
     @Test
     @DisplayName("rechaza un empleado duplicado")
     void empleadoDuplicado() {
-        ejecutar("1\nadm\nuser\n5\nADM-001\nOtro Nombre\notra123\n1\n0\n0\n");
-        assertSalidaContiene("No se pudo completar la operacion.");
+        ejecutar("1\nadm\nuser\n5\n12345678\nPrimer Nombre\nclave123\n1\n"
+                + "5\n12345678\nSegundo Nombre\nclave234\n1\n0\n0\n");
+        assertSalidaContiene("Operacion realizada.", "No se pudo completar la operacion.");
     }
 
     @Test
@@ -439,30 +448,32 @@ class MainTest {
     }
 
     @Test
-    @DisplayName("rechaza un producto duplicado")
-    void productoDuplicado() {
-        ejecutar("1\nadm\nuser\n9\nProd-01\nOtro\nMarca\nCategoria\nDescripcion\n10\n15\n1\n0\n0\n");
-        assertSalidaContiene("No se pudo completar la operacion.");
+    @DisplayName("el administrador puede eliminar un producto")
+    void administradorEliminaProducto() throws Exception {
+        ejecutar("1\nadm\nuser\n9\nProd-01\n0\n0\n");
+        assertSalidaContiene("Operacion realizada.");
+        assertTrue(!Files.readString(directorioDatos.resolve("inventario.csv"), StandardCharsets.UTF_8)
+                .contains("Prod-01"));
     }
 
     @Test
     @DisplayName("rechaza eliminar un producto inexistente")
     void eliminarProductoInexistente() {
-        ejecutar("1\nadm\nuser\n10\nPROD-NO-EXISTE\n0\n0\n");
+        ejecutar("1\nadm\nuser\n9\nPROD-NO-EXISTE\n0\n0\n");
         assertSalidaContiene("No se pudo completar la operacion.");
     }
 
     @Test
     @DisplayName("rechaza importar entradas desde un archivo inexistente")
     void importarEntradasInexistentes() {
-        ejecutar("1\nadm\nuser\n11\n/ruta/que/no/existe.csv\n0\n0\n");
+        ejecutar("1\nadm\nuser\n10\n/ruta/que/no/existe.csv\n0\n0\n");
         assertSalidaContiene("No se pudo completar la operacion.");
     }
 
     @Test
     @DisplayName("repite la lectura cuando el decimal es invalido")
     void decimalInvalidoEnProducto() {
-        ejecutar("1\nadm\nuser\n9\nID-DECIMAL\nProducto\nMarca\nCategoria\nDescripcion\nabc\n10\n1\n0\n0\n");
+        ejecutar("3\nAlmacen Demo\nalmacen123\n1\nID-DECIMAL\nProducto\nMarca\nCategoria\nDescripcion\nabc\n10\n1\n0\n0\n");
         assertSalidaContiene("Ingrese un numero valido.");
     }
 
@@ -562,7 +573,7 @@ class MainTest {
     @Test
     @DisplayName("el error de decimal indica el formato esperado")
     void mensajeDecimalInvalidoEsClaro() {
-        ejecutar("1\nadm\nuser\n9\nID-MSG\nProducto\nMarca\nCategoria\nDescripcion\nabc\n10\n1\n0\n0\n");
+        ejecutar("3\nAlmacen Demo\nalmacen123\n1\nID-MSG\nProducto\nMarca\nCategoria\nDescripcion\nabc\n10\n1\n0\n0\n");
         assertSalidaContiene("Ingrese un numero valido.");
         assertSalidaNoContiene("NumberFormatException", "java.lang");
     }
@@ -598,7 +609,7 @@ class MainTest {
     @Test
     @DisplayName("un empleado sin nombre indica que debe completarse el campo")
     void mensajeEmpleadoSinNombreEsClaro() {
-        ejecutar("1\nadm\nuser\n5\nCI-SIN-NOMBRE\n   \nclave123\n2\n0\n0\n");
+        ejecutar("1\nadm\nuser\n5\n12345678\n   \nclave123\n2\n0\n0\n");
         assertSalidaContiene("El nombre del empleado es obligatorio.");
     }
 
@@ -680,14 +691,14 @@ class MainTest {
     @Test
     @DisplayName("rechaza un nombre de empleado compuesto solo por espacios")
     void empleadoNombreSoloEspacios() {
-        ejecutar("1\nadm\nuser\n5\nCI-ESPACIOS\n   \nclave123\n1\n0\n0\n");
+        ejecutar("1\nadm\nuser\n5\n12345678\n   \nclave123\n1\n0\n0\n");
         assertSalidaContiene("No se pudo completar la operacion.");
     }
 
     @Test
     @DisplayName("rechaza una contraseña de empleado demasiado corta")
     void empleadoContrasenaCorta() {
-        ejecutar("1\nadm\nuser\n5\nCI-CORTA\nNombre Valido\n123\n1\n0\n0\n");
+        ejecutar("1\nadm\nuser\n5\n12345678\nNombre Valido\n123\n1\n0\n0\n");
         assertSalidaContiene("No se pudo completar la operacion.");
     }
 
@@ -785,10 +796,10 @@ class MainTest {
     @Test
     @DisplayName("un empleado creado desde Main queda persistido")
     void altaEmpleadoPersiste() throws Exception {
-        ejecutar("1\nadm\nuser\n5\nCI-PERSISTENTE\nNombre Valido\nclave123\n2\n0\n0\n");
+        ejecutar("1\nadm\nuser\n5\n12345678\nNombre Valido\nclave123\n2\n0\n0\n");
         String empleados = Files.readString(directorioDatos.resolve("empleado.csv"), StandardCharsets.UTF_8);
         assertSalidaContiene("Operacion realizada.");
-        assertTrue(empleados.contains("CI-PERSISTENTE,Nombre Valido,CAJERO,clave123"));
+        assertTrue(empleados.contains("12345678,Nombre Valido,CAJERO,clave123"));
     }
 
     @Test
@@ -831,7 +842,7 @@ class MainTest {
     @DisplayName("una alta rechazada no modifica el archivo de empleados")
     void altaEmpleadoRechazadaNoPersiste() throws Exception {
         String antes = Files.readString(directorioDatos.resolve("empleado.csv"), StandardCharsets.UTF_8);
-        ejecutar("1\nadm\nuser\n5\nCI-NO-PERSISTE\n12345\nclave123\n1\n0\n0\n");
+        ejecutar("1\nadm\nuser\n5\n12345678\n12345\nclave123\n1\n0\n0\n");
         String despues = Files.readString(directorioDatos.resolve("empleado.csv"), StandardCharsets.UTF_8);
         assertSalidaContiene("No se pudo completar la operacion.");
         assertEquals(antes, despues);

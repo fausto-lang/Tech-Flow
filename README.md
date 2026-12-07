@@ -9,8 +9,10 @@ en archivos CSV dentro de `data/`.
 - Acceso de empleados con los roles administrador, cajero y almacenero.
 - Administración de caja, productos, empleados y proveedores.
 - Consulta de inventario y alerta visual para productos con cinco unidades o menos.
+- Alta de productos en almacén con validaciones inmediatas y mensajes específicos por campo.
 - Registro e importación de entradas de almacén.
 - Búsqueda de productos, carrito, proformas, ventas, anulaciones y garantías.
+- Cobro en efectivo con registro del monto recibido, vuelto y ventas por cajero; el administrador asigna, repone y concilia fondos de cambio individuales.
 - Exportación de resúmenes e informes de texto desde las pantallas correspondientes.
 
 ## Requisitos
@@ -47,7 +49,8 @@ La aplicación usa los CSV de `data/` como almacenamiento de trabajo. Haz una
 copia de esa carpeta antes de ejecutar operaciones que modifiquen datos o de
 reemplazar archivos. Las contraseñas se guardan en texto legible en
 `data/empleado.csv`; los datos de muestra no deben reutilizarse como credenciales
-de producción.
+de producción. `data/movimientos_caja.csv` conserva el historial de asignaciones,
+reposiciones, retiros y vueltos por cajero.
 
 ## Documentación
 
@@ -62,20 +65,20 @@ generar sus PDF.
 - Se agregaron tests unitarios (JUnit 5, un assert por test) para reforzar validaciones de datos, sin modificar código de producción.
 - Nuevos/actualizados:
   - `src/test/java/services/ValidadorDatosTest.java` (nuevo): validación de CI de Bolivia.
-  - `src/test/java/user/GestorTest.java`: validaciones de CI al crear empleado.
+  - `src/test/java/user/AdministradorTest.java`: validaciones de CI al crear empleado.
   - `src/test/java/services/VerificadorTest.java`: casos de login esperados por CI.
 - Regla de CI definida para las pruebas:
-  - Identificador único de empleado: **CI numérica**.
+  - Para dar de alta empleados: **CI numérica de 8 o 9 dígitos**.
   - Login esperado: **CI + contraseña**.
-  - Rango válido: **3.000.000** a **25.000.000**.
-  - Debe rechazar: valores fuera de rango, no numéricos, vacíos/null, espacios, guion/decimal y códigos tipo `ADM-001`.
+  - Para `ValidadorDatos.ciValida(...)` (CI general): rango de **3.000.000** a **25.000.000**.
+  - La CI de empleado rechaza longitudes distintas de 8 o 9 dígitos, letras, espacios, guiones, decimales y códigos tipo `ADM-001`.
 
 ### Resultado actual de estas pruebas
 
 Ejecución:
 
 ```bash
-mvn -q -Dtest=ValidadorDatosTest,GestorTest,VerificadorTest test
+mvn -q -Dtest=ValidadorDatosTest,AdministradorTest,VerificadorTest test
 ```
 
 Resultado observado: **109 tests, 12 fallas, 1 error**. Las fallas/errores corresponden a brechas de implementación actual (no a errores de compilación de los tests).
@@ -83,7 +86,7 @@ Resultado observado: **109 tests, 12 fallas, 1 error**. Las fallas/errores corre
 ### Qué se espera que implemente desarrollo
 
 - Hacer que `ValidadorDatos.ciValida(...)` cumpla la regla de CI (numérica y rango 3.000.000–25.000.000).
-- Hacer que `Gestor.anadirEmpleado(...)` rechace CI inválidas y no persista cambios cuando la validación falla.
+- Hacer que `Administrador.anadirEmpleado(...)` rechace CI inválidas y no persista cambios cuando la validación falla.
 - Migrar el login (`Verificador.iniciarSesion`) a autenticación por **CI + contraseña** (no por nombre), rechazando `ADM-001`/formatos no válidos.
 - Actualizar datos semilla/fixtures para no depender de `ADM-001` (usar CI válida) y mantener consistencia con el nuevo login.
 - Mantener el criterio de validación: entrada inválida => error/rechazo claro y sin efectos secundarios (no modificar CSV/stock/caja).

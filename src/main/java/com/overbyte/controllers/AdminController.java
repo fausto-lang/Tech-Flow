@@ -14,13 +14,16 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
 import user.Empleado;
-import user.Gestor;
+import user.Administrador;
 import user.Rol;
 import models.Producto;
 import models.Proveedor;
 import services.MotorCSV;
+import services.CajaVendedor;
+import services.ValidadorDatos;
 
 import java.nio.file.Path;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -63,13 +66,13 @@ public class AdminController {
     private Button navCerrarSesion;
 
     private Empleado empleado;
-    private Gestor gestor;
+    private Administrador gestor;
     private MotorCSV motorCSV;
     private boolean dialogoCajaMostrado;
 
     public void setEmpleado(Empleado empleado) {
         this.empleado = empleado;
-        this.gestor = new Gestor(
+        this.gestor = new Administrador(
             empleado.getCi(),
             empleado.getNombre(),
             empleado.getContrasena()
@@ -317,6 +320,93 @@ public class AdminController {
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
 
         contenidoCentro.getChildren().add(scroll);
+    }
+
+    private void gestionarFondoVendedor(String[] filaEmpleado) {
+        if (filaEmpleado == null || filaEmpleado.length < 3
+                || !filaEmpleado[2].equalsIgnoreCase(Rol.CAJERO.name())) {
+            Navegador.avisar("Fondo de cambio", "Selecciona un empleado con rol de cajero.");
+            return;
+        }
+        String ciVendedor = filaEmpleado[0];
+        BigDecimal saldo = gestor.consultarSaldoFondoCambio(ciVendedor);
+        if (saldo == null) {
+            Navegador.avisar("Fondo de cambio", "No se pudo consultar el fondo del cajero seleccionado.");
+            return;
+        }
+
+        boolean asignado = gestor.tieneAsignacionFondoCambio(ciVendedor);
+        ChoiceBox<String> tipo = new ChoiceBox<>();
+        if (asignado) {
+            tipo.getItems().setAll("Reponer fondo", "Retirar y conciliar");
+            tipo.setValue("Reponer fondo");
+        } else {
+            tipo.getItems().add("Asignar fondo inicial");
+            tipo.setValue("Asignar fondo inicial");
+        }
+        TextField monto = new TextField();
+        monto.setPromptText("Importe en moneda (ej. 100.00)");
+        Label etiquetaSaldo = new Label(String.format(Locale.ROOT, "Disponible para vueltos: $%.2f",
+                saldo.doubleValue()));
+        ListView<String> historial = new ListView<>();
+        historial.setPrefHeight(150);
+        for (String[] movimiento : gestor.consultarMovimientosFondoCambio(ciVendedor)) {
+            String detalle = movimiento[2].equals("VENTA")
+                    ? "VENTA " + movimiento[3] + " | Total: $" + movimiento[4]
+                        + " | Recibido: $" + movimiento[5] + " | Vuelto: $" + movimiento[6]
+                        + " | Fondo: $" + movimiento[7] + " | " + movimiento[9]
+                    : movimiento[2] + " | Variación del fondo: $" + movimiento[7]
+                        + " | Admin: " + movimiento[8] + " | " + movimiento[9];
+            historial.getItems().add(detalle);
+        }
+        if (historial.getItems().isEmpty()) {
+            historial.getItems().add("Sin movimientos registrados.");
+        }
+        Label error = new Label();
+        error.getStyleClass().add("mensaje");
+        VBox contenido = new VBox(10,
+                new Label("Cajero: " + filaEmpleado[1] + " (" + ciVendedor + ")"),
+                etiquetaSaldo, tipo, monto, new Label("Movimientos registrados"), historial, error);
+        contenido.setPrefWidth(470);
+
+        ButtonType guardar = new ButtonType("Registrar movimiento", ButtonBar.ButtonData.OK_DONE);
+        Dialog<ButtonType> dialogo = new Dialog<>();
+        boolean[] movimientoRegistrado = {false};
+        dialogo.setTitle("Fondo de cambio");
+        dialogo.setHeaderText("Los movimientos quedan registrados en el historial del cajero.");
+        dialogo.getDialogPane().setContent(contenido);
+        dialogo.getDialogPane().getButtonTypes().setAll(guardar, ButtonType.CANCEL);
+        Button botonGuardar = (Button) dialogo.getDialogPane().lookupButton(guardar);
+        botonGuardar.addEventFilter(ActionEvent.ACTION, evento -> {
+            BigDecimal importe;
+            try {
+                importe = CajaVendedor.normalizarMonto(
+                        new BigDecimal(monto.getText().trim().replace(',', '.')));
+            } catch (NumberFormatException ex) {
+                importe = null;
+            }
+            if (importe == null || importe.signum() <= 0) {
+                error.setText("Ingresa un importe válido con hasta dos decimales.");
+                evento.consume();
+                return;
+            }
+            boolean actualizado = switch (tipo.getValue()) {
+                case "Asignar fondo inicial" -> gestor.asignarFondoCambio(ciVendedor, importe);
+                case "Reponer fondo" -> gestor.reponerFondoCambio(ciVendedor, importe);
+                case "Retirar y conciliar" -> gestor.retirarFondoCambio(ciVendedor, importe);
+                default -> false;
+            };
+            if (!actualizado) {
+                error.setText("No se pudo registrar: revisa el saldo disponible y el historial del cajero.");
+                evento.consume();
+            } else {
+                movimientoRegistrado[0] = true;
+            }
+        });
+        dialogo.showAndWait();
+        if (movimientoRegistrado[0]) {
+            Navegador.avisar("Fondo de cambio", "Movimiento registrado correctamente.");
+        }
     }
 
     /* ----------- VENTAS ----------- */
@@ -735,7 +825,12 @@ public class AdminController {
         btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         btnEliminar.setOnAction(event -> eliminarEmpleadoSeleccionado(tabla));
 
-        HBox acciones = new HBox(10, btnAnadir, btnEliminar);
+        Button btnFondoCambio = new Button("Fondo de cambio");
+        btnFondoCambio.getStyleClass().add("boton-rol");
+        btnFondoCambio.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnFondoCambio.setOnAction(event -> gestionarFondoVendedor(tabla.getSelectionModel().getSelectedItem()));
+
+        HBox acciones = new HBox(10, btnAnadir, btnFondoCambio, btnEliminar);
         acciones.setAlignment(Pos.CENTER_RIGHT);
         HBox.setHgrow(titulo, Priority.ALWAYS);
         VBox encabezado = new VBox(5, titulo, subtitulo);
@@ -763,7 +858,7 @@ public class AdminController {
 
     private void mostrarDialogoAnadirEmpleado() {
         TextField ci = new TextField();
-        ci.setPromptText("Ej. 12345678");
+        ci.setPromptText("8 o 9 dígitos");
         TextField nombre = new TextField();
         nombre.setPromptText("Nombre completo");
         ComboBox<Rol> rol = new ComboBox<>();
@@ -791,11 +886,47 @@ public class AdminController {
         PasswordField contrasena = new PasswordField();
         contrasena.setPromptText("Contraseña");
 
+        Label estadoCi = crearEstadoCampo();
+        Label estadoNombre = crearEstadoCampo();
+        Label estadoRol = crearEstadoCampo();
+        Label estadoContrasena = crearEstadoCampo();
+        Label errorFormulario = new Label();
+        errorFormulario.getStyleClass().add("mensaje");
+        errorFormulario.setWrapText(true);
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+
+        actualizarEstadoCampo(ci, estadoCi, false, "Campo obligatorio", "Campo obligatorio");
+        actualizarEstadoCampo(nombre, estadoNombre, false, "Campo obligatorio", "Campo obligatorio");
+        actualizarEstadoCampo(rol, estadoRol, false, "Selecciona un rol", "Campo obligatorio");
+        actualizarEstadoCampo(contrasena, estadoContrasena, false,
+            "Campo obligatorio · mínimo 6 caracteres", "Campo obligatorio · mínimo 6 caracteres");
+
+        ci.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoCi(ci, estadoCi, valor);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        nombre.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoNombre(nombre, estadoNombre, valor);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        contrasena.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoContrasena(contrasena, estadoContrasena, valor);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        rol.valueProperty().addListener((observable, anterior, valor) ->
+        {
+            actualizarEstadoCampo(rol, estadoRol, valor != null,
+                "Selecciona un rol", "Rol seleccionado correctamente");
+            limpiarErrorFormulario(errorFormulario);
+        });
+
         VBox formulario = new VBox(8,
-            etiquetaCampo("Cédula / identificador"), ci,
-            etiquetaCampo("Nombre completo"), nombre,
-            etiquetaCampo("Rol"), rol,
-            etiquetaCampo("Contraseña"), contrasena
+            campoEmpleado("CI (8 o 9 dígitos)", ci, estadoCi),
+            campoEmpleado("Nombre completo", nombre, estadoNombre),
+            campoEmpleado("Rol", rol, estadoRol),
+            campoEmpleado("Contraseña", contrasena, estadoContrasena),
+            errorFormulario
         );
         formulario.getStyleClass().add("producto-dialog-content");
         Button botonGuardar = new Button("Guardar empleado");
@@ -807,22 +938,193 @@ public class AdminController {
         formulario.getChildren().add(botones);
         botonCancelar.setOnAction(e -> Navegador.cerrarOverlay());
         botonGuardar.setOnAction(e -> {
-            if (ci.getText().isBlank() || nombre.getText().isBlank()
-                    || contrasena.getText().isBlank() || rol.getValue() == null) {
-                Navegador.avisar("Datos incompletos", "Completa todos los campos y selecciona un rol.");
+            errorFormulario.setVisible(false);
+            errorFormulario.setManaged(false);
+            try {
+                validarDatosEmpleado(ci.getText(), nombre.getText(), contrasena.getText(), rol.getValue());
+                validarEmpleadoDuplicado(ci.getText().trim(), nombre.getText().trim());
+            } catch (ErrorValidacionEmpleado ex) {
+                errorFormulario.setText(ex.getMessage());
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
+                switch (ex.getCampo()) {
+                    case "ci" -> {
+                        marcarCampoInvalido(ci, estadoCi, ex.getMessage());
+                        ci.requestFocus();
+                    }
+                    case "nombre" -> {
+                        marcarCampoInvalido(nombre, estadoNombre, ex.getMessage());
+                        nombre.requestFocus();
+                    }
+                    case "contrasena" -> {
+                        marcarCampoInvalido(contrasena, estadoContrasena, ex.getMessage());
+                        contrasena.requestFocus();
+                    }
+                    case "rol" -> {
+                        marcarCampoInvalido(rol, estadoRol, ex.getMessage());
+                        rol.requestFocus();
+                    }
+                    default -> { }
+                }
                 return;
             }
             Empleado nuevo = new Empleado(ci.getText().trim(), nombre.getText().trim(), contrasena.getText(), rol.getValue());
-            Navegador.cerrarOverlay();
             if (gestor.anadirEmpleado(nuevo)) {
+                Navegador.cerrarOverlay();
                 mostrarEmpleados();
                 Navegador.avisar("Empleado añadido", "El empleado se registró correctamente.");
             } else {
-                Navegador.avisar("No se pudo añadir", "Verifica los datos y que el identificador no exista.");
+                errorFormulario.setText("No se pudo guardar el empleado. Revisa los datos e inténtalo nuevamente.");
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
             }
         });
         Navegador.mostrarOverlay(
-            Navegador.tarjeta("Añadir empleado", "Completa los datos del nuevo usuario.", formulario));
+            Navegador.tarjeta("Añadir empleado", "Los campos marcados con * son obligatorios.", formulario));
+    }
+
+    private VBox campoEmpleado(String titulo, Region campo, Label estado) {
+        Label etiqueta = etiquetaCampo(titulo + " *");
+        VBox contenedor = new VBox(4, etiqueta, campo, estado);
+        contenedor.setMaxWidth(Double.MAX_VALUE);
+        return contenedor;
+    }
+
+    private Label crearEstadoCampo() {
+        Label estado = new Label();
+        estado.setWrapText(true);
+        return estado;
+    }
+
+    private void actualizarEstadoCi(TextField campo, Label estado, String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false, "Campo obligatorio", "Campo obligatorio");
+        } else if (!ValidadorDatos.ciEmpleadoValida(texto)) {
+            actualizarEstadoCampo(campo, estado, false,
+                "La CI debe contener entre 8 y 9 dígitos numéricos.", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Identificador válido");
+        }
+    }
+
+    private void actualizarEstadoNombre(TextField campo, Label estado, String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false, "Campo obligatorio", "Campo obligatorio");
+        } else if (!ValidadorDatos.nombreEmpleadoValido(texto)) {
+            actualizarEstadoCampo(campo, estado, false,
+                "Escribe un nombre válido con al menos 3 letras.", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Nombre válido");
+        }
+    }
+
+    private void actualizarEstadoContrasena(PasswordField campo, Label estado, String valor) {
+        if (valor == null || valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                "Campo obligatorio · mínimo 6 caracteres", "Campo obligatorio · mínimo 6 caracteres");
+        } else if (!ValidadorDatos.contrasenaValida(valor)) {
+            int faltantes = 6 - valor.length();
+            actualizarEstadoCampo(campo, estado, false,
+                "Mínimo 6 caracteres · faltan " + faltantes + ".", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Contraseña válida · 6 caracteres o más");
+        }
+    }
+
+    private void actualizarEstadoCampo(Region campo, Label estado, boolean valido,
+                                       String error, String pendiente) {
+        campo.getStyleClass().removeAll("campo-estado-invalido", "campo-estado-valido");
+        estado.getStyleClass().removeAll("estado-campo-error", "estado-campo-valido", "estado-campo-pendiente");
+        if (valido) {
+            campo.getStyleClass().add("campo-estado-valido");
+            estado.getStyleClass().add("estado-campo-valido");
+            estado.setText("✓ " + pendiente);
+        } else if (error.equals(pendiente)) {
+            campo.getStyleClass().add("campo-estado-invalido");
+            estado.getStyleClass().add("estado-campo-pendiente");
+            estado.setText(pendiente);
+        } else {
+            campo.getStyleClass().add("campo-estado-invalido");
+            estado.getStyleClass().add("estado-campo-error");
+            estado.setText(error);
+        }
+    }
+
+    private void marcarCampoInvalido(Region campo, Label estado, String mensaje) {
+        campo.getStyleClass().remove("campo-estado-valido");
+        if (!campo.getStyleClass().contains("campo-estado-invalido")) {
+            campo.getStyleClass().add("campo-estado-invalido");
+        }
+        estado.getStyleClass().removeAll("estado-campo-valido", "estado-campo-pendiente");
+        if (!estado.getStyleClass().contains("estado-campo-error")) {
+            estado.getStyleClass().add("estado-campo-error");
+        }
+        estado.setText(mensaje);
+    }
+
+    private void limpiarErrorFormulario(Label errorFormulario) {
+        errorFormulario.setText("");
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+    }
+
+    private void validarDatosEmpleado(String ci, String nombre, String contrasena, Rol rol)
+            throws ErrorValidacionEmpleado {
+        if (ci == null || ci.isBlank()) {
+            throw new ErrorValidacionEmpleado("ci", "Cédula / identificador: este campo es obligatorio.");
+        }
+        if (!ValidadorDatos.ciEmpleadoValida(ci)) {
+            throw new ErrorValidacionEmpleado("ci",
+                "CI inválida: debe contener entre 8 y 9 dígitos numéricos.");
+        }
+        if (nombre == null || nombre.isBlank()) {
+            throw new ErrorValidacionEmpleado("nombre", "Nombre completo: este campo es obligatorio.");
+        }
+        if (!ValidadorDatos.nombreEmpleadoValido(nombre)) {
+            throw new ErrorValidacionEmpleado("nombre",
+                "Nombre completo inválido: debe incluir al menos 3 letras y no contener símbolos no permitidos.");
+        }
+        if (rol == null) {
+            throw new ErrorValidacionEmpleado("rol", "Rol: selecciona una opción para continuar.");
+        }
+        if (contrasena == null || contrasena.isEmpty()) {
+            throw new ErrorValidacionEmpleado("contrasena", "Contraseña: este campo es obligatorio.");
+        }
+        if (!ValidadorDatos.contrasenaValida(contrasena)) {
+            throw new ErrorValidacionEmpleado("contrasena",
+                "Contraseña inválida: debe tener al menos 6 caracteres.");
+        }
+    }
+
+    private void validarEmpleadoDuplicado(String ci, String nombre) throws ErrorValidacionEmpleado {
+        List<String[]> empleados = motorCSV.leerCSV(
+            motorCSV.rutaDatos(ArchivosCSV.EMPLEADOS).toString());
+        for (int i = 1; i < empleados.size(); i++) {
+            String[] fila = empleados.get(i);
+            if (fila.length > 1 && fila[0].equalsIgnoreCase(ci)) {
+                throw new ErrorValidacionEmpleado("ci",
+                    "Cédula / identificador duplicado: ya existe un empleado con ese identificador.");
+            }
+            if (fila.length > 1 && fila[1].equalsIgnoreCase(nombre)) {
+                throw new ErrorValidacionEmpleado("nombre",
+                    "Nombre duplicado: ya existe un empleado con ese nombre.");
+            }
+        }
+    }
+
+    private static final class ErrorValidacionEmpleado extends Exception {
+        private final String campo;
+
+        private ErrorValidacionEmpleado(String campo, String mensaje) {
+            super(mensaje);
+            this.campo = campo;
+        }
+
+        private String getCampo() {
+            return campo;
+        }
     }
 
     private Label etiquetaCampo(String texto) {
@@ -913,23 +1215,24 @@ public class AdminController {
 
         Label titulo = new Label("Catálogo de productos");
         titulo.getStyleClass().add("ventas-titulo");
-        Label subtitulo = new Label("Administra los productos registrados en el inventario.");
+        Label subtitulo = new Label("Consulta, edita y elimina productos registrados en el inventario.");
         subtitulo.getStyleClass().add("ventas-subtitulo");
         VBox encabezado = new VBox(5, titulo, subtitulo);
 
         Label cantidadProductos = new Label(tabla.getItems().size() + " productos");
         cantidadProductos.getStyleClass().add("critico-contador");
 
-        Button btnAnadir = new Button("Añadir producto");
-        btnAnadir.getStyleClass().add("boton-exportar");
-        btnAnadir.setOnAction(event -> mostrarDialogoAnadirProducto());
+        Button btnEditar = new Button("Editar seleccionado");
+        btnEditar.getStyleClass().add("boton-exportar");
+        btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnEditar.setOnAction(event -> editarProductoSeleccionado(tabla));
 
         Button btnEliminar = new Button("Eliminar seleccionado");
         btnEliminar.getStyleClass().add("boton-eliminar-empleado");
         btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         btnEliminar.setOnAction(event -> eliminarProductoSeleccionado(tabla));
 
-        HBox acciones = new HBox(10, btnAnadir, btnEliminar);
+        HBox acciones = new HBox(10, btnEditar, btnEliminar);
         acciones.setAlignment(Pos.CENTER_RIGHT);
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
@@ -953,89 +1256,111 @@ public class AdminController {
         contenidoCentro.getChildren().add(scroll);
     }
 
-    private void mostrarDialogoAnadirProducto() {
-        TextField id = new TextField(gestor.generarIdProducto());
-        id.setEditable(false);
-        id.getStyleClass().add("identificador-generado");
-        TextField nombre = new TextField();
-        nombre.setPromptText("Nombre del producto");
-        TextField marca = new TextField();
-        marca.setPromptText("Marca");
-        ComboBox<String> categoria = FiltrosCategoria.crearAlta();
-        TextField descripcion = new TextField();
-        descripcion.setPromptText("Descripción obligatoria");
-        TextField precioEntrada = new TextField();
-        precioEntrada.setPromptText("0.00");
-        TextField precioVenta = new TextField();
-        precioVenta.setPromptText("0.00");
-        TextField stock = new TextField();
-        stock.setPromptText("0");
-
-        HBox precios = new HBox(10,
-            campoEnDialogo("Precio de compra", precioEntrada),
-            campoEnDialogo("Precio de venta", precioVenta)
-        );
-        HBox.setHgrow(precios.getChildren().get(0), Priority.ALWAYS);
-        HBox.setHgrow(precios.getChildren().get(1), Priority.ALWAYS);
-        VBox formulario = new VBox(8,
-            campoEnDialogo("ID generado automáticamente", id),
-            campoEnDialogo("Nombre", nombre),
-            campoEnDialogo("Marca", marca),
-            campoEnDialogo("Categoría", categoria),
-            campoEnDialogo("Descripción", descripcion),
-            precios,
-            campoEnDialogo("Stock inicial", stock)
-        );
-        formulario.getStyleClass().add("empleado-dialog-content");
-        Button botonGuardar = new Button("Guardar producto");
-        botonGuardar.getStyleClass().add("boton-mas");
-        Button botonCancelarP = new Button("Cancelar");
-        botonCancelarP.getStyleClass().add("boton-rol");
-        HBox botonesP = new HBox(10, botonGuardar, botonCancelarP);
-        botonesP.setAlignment(Pos.CENTER_RIGHT);
-        formulario.getChildren().add(botonesP);
-        botonCancelarP.setOnAction(e -> Navegador.cerrarOverlay());
-        botonGuardar.setOnAction(e -> {
-            if (nombre.getText().isBlank() || marca.getText().isBlank()
-                    || categoria.getValue() == null || categoria.getValue().trim().isBlank() || descripcion.getText().isBlank()
-                    || precioEntrada.getText().isBlank()
-                    || precioVenta.getText().isBlank() || stock.getText().isBlank()) {
-                Navegador.avisar("Datos incompletos",
-                        "Completa nombre, marca, categoría, descripción, precios y stock.");
-                return;
-            }
-            Producto producto;
-            try {
-                double compra = Double.parseDouble(precioEntrada.getText().trim().replace(',', '.'));
-                double venta = Double.parseDouble(precioVenta.getText().trim().replace(',', '.'));
-                int unidades = Integer.parseInt(stock.getText().trim());
-                if (!Double.isFinite(compra) || !Double.isFinite(venta)
-                        || compra < 0 || venta < 0 || unidades < 0) {
-                    throw new NumberFormatException();
-                }
-                producto = new Producto(id.getText().trim(), nombre.getText().trim(), compra, venta,
-                    descripcion.getText().trim(), unidades, marca.getText().trim(), categoria.getValue().trim());
-            } catch (NumberFormatException ex) {
-                Navegador.avisar("Datos inválidos",
-                    "Los precios deben ser números válidos y el stock un entero igual o mayor que cero.");
-                return;
-            }
-            Navegador.cerrarOverlay();
-            if (gestor.anadirProducto(producto)) {
-                mostrarProductos();
-                Navegador.avisar("Producto añadido", "El producto se registró correctamente.");
-            } else {
-                Navegador.avisar("No se pudo añadir", "Verifica los datos e inténtalo nuevamente.");
-            }
-        });
-        Navegador.mostrarOverlay(
-            Navegador.tarjeta("Añadir producto", "Completa los datos del nuevo producto.", formulario));
-    }
-
     private VBox campoEnDialogo(String titulo, Region campo) {
         VBox contenedor = new VBox(5, etiquetaCampo(titulo), campo);
         HBox.setHgrow(contenedor, Priority.ALWAYS);
         return contenedor;
+    }
+
+    private void editarProductoSeleccionado(TableView<String[]> tabla) {
+        String[] seleccionado = tabla.getSelectionModel().getSelectedItem();
+        if (seleccionado == null || seleccionado.length < 8) {
+            return;
+        }
+
+        TextField nombre = new TextField(seleccionado[1]);
+        TextField marca = new TextField(seleccionado[2]);
+        TextField categoria = new TextField(seleccionado[3]);
+        TextField descripcion = new TextField(seleccionado[4]);
+        TextField precioEntrada = new TextField(seleccionado[5]);
+        TextField precioVenta = new TextField(seleccionado[6]);
+        Label errorFormulario = new Label();
+        errorFormulario.getStyleClass().add("mensaje");
+        errorFormulario.setWrapText(true);
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+
+        VBox formulario = new VBox(8,
+            campoEnDialogo("ID (no editable)", new Label(seleccionado[0])),
+            campoEnDialogo("Nombre", nombre),
+            campoEnDialogo("Marca", marca),
+            campoEnDialogo("Categoría", categoria),
+            campoEnDialogo("Descripción", descripcion),
+            new HBox(10,
+                campoEnDialogo("Precio de compra", precioEntrada),
+                campoEnDialogo("Precio de venta", precioVenta)),
+            new Label("Stock actual: " + seleccionado[7] + " (se modifica desde Almacén)"),
+            errorFormulario);
+
+        Button guardar = new Button("Guardar cambios");
+        guardar.getStyleClass().add("boton-mas");
+        Button cancelar = new Button("Cancelar");
+        cancelar.getStyleClass().add("boton-rol");
+        HBox botones = new HBox(10, guardar, cancelar);
+        botones.setAlignment(Pos.CENTER_RIGHT);
+        formulario.getChildren().add(botones);
+        cancelar.setOnAction(event -> Navegador.cerrarOverlay());
+        guardar.setOnAction(event -> {
+            errorFormulario.setText("");
+            errorFormulario.setVisible(false);
+            errorFormulario.setManaged(false);
+
+            String nombreProducto = nombre.getText().trim();
+            String marcaProducto = marca.getText().trim();
+            String categoriaProducto = categoria.getText().trim();
+            String descripcionProducto = descripcion.getText().trim();
+            if (!ValidadorDatos.textoValido(nombreProducto)) {
+                mostrarErrorProducto(errorFormulario, "Ingresa un nombre válido para el producto.");
+                nombre.requestFocus();
+                return;
+            }
+            if (!ValidadorDatos.textoValido(marcaProducto)
+                    || !ValidadorDatos.textoValido(categoriaProducto)
+                    || !ValidadorDatos.textoValido(descripcionProducto)) {
+                mostrarErrorProducto(errorFormulario, "Marca, categoría y descripción deben contener texto válido.");
+                return;
+            }
+
+            try {
+                double compra = Double.parseDouble(precioEntrada.getText().trim().replace(',', '.'));
+                double venta = Double.parseDouble(precioVenta.getText().trim().replace(',', '.'));
+                int stock = Integer.parseInt(seleccionado[7]);
+                if (!Double.isFinite(compra) || !Double.isFinite(venta) || compra <= 0) {
+                    mostrarErrorProducto(errorFormulario, "Ingresa precios válidos y un precio de compra mayor que cero.");
+                    return;
+                }
+                if (venta <= compra) {
+                    mostrarErrorProducto(errorFormulario,
+                            "El precio de venta debe ser mayor que el precio de compra.");
+                    precioVenta.requestFocus();
+                    return;
+                }
+
+                Producto actualizado = new Producto(seleccionado[0], nombreProducto, compra, venta,
+                        descripcionProducto, stock, marcaProducto, categoriaProducto);
+                if (!gestor.actualizarProducto(actualizado)) {
+                    mostrarErrorProducto(errorFormulario,
+                            "No se pudo actualizar el producto. Verifica los datos e inténtalo nuevamente.");
+                    return;
+                }
+
+                Navegador.cerrarOverlay();
+                mostrarProductos();
+                Navegador.avisar("Producto actualizado", "Los cambios se guardaron correctamente.");
+            } catch (NumberFormatException ex) {
+                mostrarErrorProducto(errorFormulario, "Los precios del producto no tienen un formato válido.");
+            }
+        });
+
+        Navegador.mostrarOverlay(
+            Navegador.tarjeta("Editar producto", "Actualiza sus datos. El ID y el stock no se pueden editar aquí.",
+                    formulario));
+    }
+
+    private void mostrarErrorProducto(Label errorFormulario, String mensaje) {
+        errorFormulario.setText(mensaje);
+        errorFormulario.setVisible(true);
+        errorFormulario.setManaged(true);
     }
 
     private void eliminarProductoSeleccionado(TableView<String[]> tabla) {

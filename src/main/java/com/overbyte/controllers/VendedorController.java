@@ -18,6 +18,8 @@ import services.MotorCSV;
 import services.ValidadorDatos;
 
 import java.nio.file.Path;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -25,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 public class VendedorController {
 
@@ -49,6 +52,9 @@ public class VendedorController {
 
     @FXML
     private Label lblTituloSeccion;
+
+    @FXML
+    private Label lblResumenCaja;
 
     @FXML
     private VBox vistaNuevaVenta;
@@ -87,6 +93,7 @@ public class VendedorController {
         );
         this.motorCSV = new MotorCSV();
         etiquetaVendedor.setText("Cajero: " + empleado.getNombre());
+        actualizarResumenCaja();
     }
 
     @FXML
@@ -99,6 +106,9 @@ public class VendedorController {
         mostrarNuevaVenta();
         if (empleado != null) {
             etiquetaVendedor.setText("Cajero: " + empleado.getNombre());
+        }
+        if (vendedor != null) {
+            actualizarResumenCaja();
         }
     }
 
@@ -356,6 +366,42 @@ public class VendedorController {
             return;
         }
 
+        BigDecimal total = vendedor.calcularTotalVenta(carrito);
+        if (total == null || total.signum() <= 0) {
+            mostrarMensaje("No se pudo calcular el total de la venta.");
+            return;
+        }
+        BigDecimal saldoFondo = vendedor.getSaldoFondoCambio();
+        TextInputDialog dialogoPago = new TextInputDialog();
+        dialogoPago.setTitle("Cobro de venta");
+        dialogoPago.setHeaderText(String.format(Locale.ROOT,
+                "Total: $%.2f | Fondo disponible para vueltos: $%.2f",
+                total.doubleValue(), saldoFondo.doubleValue()));
+        dialogoPago.setContentText("Monto recibido en efectivo:");
+        Optional<String> entrada = dialogoPago.showAndWait();
+        if (entrada.isEmpty()) {
+            return;
+        }
+        BigDecimal recibido;
+        try {
+            recibido = new BigDecimal(entrada.get().trim().replace(',', '.'))
+                    .setScale(2, RoundingMode.UNNECESSARY);
+        } catch (NumberFormatException | ArithmeticException ex) {
+            mostrarMensaje("Ingresa un monto válido con hasta dos decimales.");
+            return;
+        }
+        if (recibido.signum() < 0 || recibido.compareTo(total) < 0) {
+            mostrarMensaje("El monto recibido debe cubrir el total de la venta.");
+            return;
+        }
+        BigDecimal vuelto = recibido.subtract(total);
+        if (vuelto.compareTo(saldoFondo) > 0) {
+            mostrarMensaje(String.format(Locale.ROOT,
+                    "Fondo insuficiente para el vuelto de $%.2f. Disponible: $%.2f.",
+                    vuelto.doubleValue(), saldoFondo.doubleValue()));
+            return;
+        }
+
         String idOrden = vendedor.generarOrdenDeVenta(nombreCliente,
                 campoCiCliente.getText(), campoTelefonoCliente.getText(), carrito);
         if (idOrden == null) {
@@ -363,7 +409,7 @@ public class VendedorController {
             return;
         }
 
-        boolean confirmada = vendedor.confirmarVenta(idOrden);
+        boolean confirmada = vendedor.confirmarVenta(idOrden, recibido);
         if (confirmada) {
             Map<String, Integer> ventaSnapshot = new LinkedHashMap<>(carrito);
             double totalVenta = totalCarritoDesde(ventaSnapshot);
@@ -374,10 +420,19 @@ public class VendedorController {
             campoCliente.clear();
             campoCiCliente.clear();
             campoTelefonoCliente.clear();
-            mostrarCuadroVentaConfirmada(idOrden, nombreCliente, ventaSnapshot, totalVenta);
+            actualizarResumenCaja();
+            mostrarCuadroVentaConfirmada(idOrden, nombreCliente, ventaSnapshot, totalVenta,
+                    recibido, vuelto);
         } else {
-            mostrarMensaje("La venta no se confirmó. La proforma queda pendiente.");
+            mostrarMensaje("La venta no se confirmó. Verifica el stock y el fondo de cambio; la proforma queda pendiente.");
         }
+    }
+
+    private void actualizarResumenCaja() {
+        lblResumenCaja.setText(String.format(Locale.ROOT,
+                "Ventas acumuladas: $%.2f   |   Fondo para vueltos: $%.2f",
+                vendedor.getTotalVentasConfirmadas().doubleValue(),
+                vendedor.getSaldoFondoCambio().doubleValue()));
     }
 
     private double totalCarritoDesde(Map<String, Integer> items) {
@@ -391,7 +446,8 @@ public class VendedorController {
 
     /** Cuadro GUI-only de venta confirmada: Guardar .txt / Cerrar / Esc. */
     private void mostrarCuadroVentaConfirmada(String idOrden, String nombreCliente,
-                                              Map<String, Integer> items, double total) {
+                                              Map<String, Integer> items, double total,
+                                              BigDecimal recibido, BigDecimal vuelto) {
         VBox lista = new VBox(6);
         for (Map.Entry<String, Integer> e : items.entrySet()) {
             Producto p = vendedor.buscarEnInventario(e.getKey());
@@ -407,15 +463,18 @@ public class VendedorController {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         Label totalLabel = new Label("Total: " + String.format(Locale.ROOT, "$%.2f", total));
         totalLabel.getStyleClass().add("total-grande");
+        Label recibidoLabel = new Label(String.format(Locale.ROOT,
+                "Recibido: $%.2f  |  Vuelto: $%.2f", recibido.doubleValue(), vuelto.doubleValue()));
         Button guardar = new Button("GUARDAR .TXT");
         guardar.getStyleClass().add("boton-principal");
         Button cerrar = new Button("Cerrar");
         cerrar.getStyleClass().add("boton-rol");
-        guardar.setOnAction(e -> guardarVentaConfirmada(idOrden, nombreCliente, items, total));
+        guardar.setOnAction(e -> guardarVentaConfirmada(idOrden, nombreCliente, items, total,
+                recibido, vuelto));
         cerrar.setOnAction(e -> Navegador.cerrarOverlay());
         HBox botones = new HBox(10, guardar, cerrar);
         botones.setAlignment(Pos.CENTER_RIGHT);
-        VBox cuerpo = new VBox(10, scroll, totalLabel, botones);
+        VBox cuerpo = new VBox(10, scroll, totalLabel, recibidoLabel, botones);
         cuerpo.setMaxWidth(Double.MAX_VALUE);
         Navegador.mostrarOverlay(
                 Navegador.tarjeta("Venta confirmada: " + idOrden,
@@ -423,7 +482,8 @@ public class VendedorController {
     }
 
     private void guardarVentaConfirmada(String idOrden, String nombreCliente,
-                                        Map<String, Integer> items, double total) {
+                                        Map<String, Integer> items, double total,
+                                        BigDecimal recibido, BigDecimal vuelto) {
         Path ruta = AyudasArchivo.elegirRutaTxt(Navegador.ventana(), "Guardar venta", "venta-" + idOrden + ".txt");
         if (ruta == null) {
             return;
@@ -442,7 +502,9 @@ public class VendedorController {
                     .append("  —  ").append(String.format(Locale.ROOT, "$%.2f", precio * e.getValue()))
                     .append('\n');
         }
-        contenido.append("\nTOTAL: ").append(String.format(Locale.ROOT, "$%.2f", total));
+        contenido.append("\nTOTAL: ").append(String.format(Locale.ROOT, "$%.2f", total))
+                .append("\nRECIBIDO: ").append(String.format(Locale.ROOT, "$%.2f", recibido.doubleValue()))
+                .append("\nVUELTO: ").append(String.format(Locale.ROOT, "$%.2f", vuelto.doubleValue()));
         if (AyudasArchivo.escribirTxt(ruta, contenido.toString())) {
             Navegador.cerrarOverlay();
             mostrarMensajeExito("Venta guardada en: " + ruta);
@@ -599,6 +661,7 @@ public class VendedorController {
                 "¿Anular la compra o proforma " + referencia + "? Las compras confirmadas devolverán sus unidades al inventario. Esta acción no se puede deshacer.",
                 () -> {
                     if (vendedor.eliminarVenta(referencia)) {
+                        actualizarResumenCaja();
                         if (!campoBusqueda.getText().isBlank()) {
                             buscarProducto();
                         }

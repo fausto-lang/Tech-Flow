@@ -1,6 +1,8 @@
 package user;
 
 import config.ArchivosCSV;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,6 +17,7 @@ import java.util.UUID;
 
 import models.Producto;
 import services.MotorCSV;
+import services.CajaVendedor;
 import services.ValidadorDatos;
 
 /** Cajero responsable de preparar proformas, confirmar ventas y emitir facturas. */
@@ -29,6 +32,7 @@ public class Vendedor extends Empleado {
             "fechaInicio", "fechaFin", "estado", "ciEmpleado"};
 
     private final MotorCSV motorCSV;
+    private final CajaVendedor cajaVendedor;
 
     public Vendedor(String ci, String nombre, String contrasena) {
         this(ci, nombre, contrasena, new MotorCSV());
@@ -41,6 +45,7 @@ public class Vendedor extends Empleado {
     private Vendedor(String ci, String nombre, String contrasena, MotorCSV motorCSV) {
         super(ci, nombre, contrasena, Rol.CAJERO);
         this.motorCSV = motorCSV;
+        this.cajaVendedor = new CajaVendedor(motorCSV);
     }
 
     /** Ejecuta una venta de una línea; el segundo argumento es el nombre del cliente. */
@@ -208,6 +213,12 @@ public class Vendedor extends Empleado {
 
     /** Confirma todas las líneas de una proforma y descuenta las existencias. */
     public boolean confirmarVenta(String idOrden) {
+        BigDecimal total = totalOrdenProforma(idOrden);
+        return total != null && confirmarVenta(idOrden, total);
+    }
+
+    /** Confirma una proforma registrando el efectivo recibido y el vuelto entregado. */
+    public boolean confirmarVenta(String idOrden, BigDecimal montoRecibido) {
         if (!cajaAbierta() || idOrden == null || idOrden.isBlank()) {
             return false;
         }
@@ -215,13 +226,27 @@ public class Vendedor extends Empleado {
         boolean encontrada = false;
         for (String[] fila : ventas) {
             if (fila.length > 1 && fila[1].equals(idOrden)) {
+                if (fila.length <= 11 || !fila[11].equals(getCi())) {
+                    return false;
+                }
                 if (!fila[2].equals("PROFORMA")) {
                     return false;
                 }
                 encontrada = true;
             }
         }
-        if (!encontrada || !actualizarStockDesdeVentas(ventas, idOrden, false)) {
+        BigDecimal total = totalOrdenProforma(ventas, idOrden);
+        BigDecimal recibido = CajaVendedor.normalizarMonto(montoRecibido);
+        if (!encontrada || total == null || total.signum() <= 0 || recibido == null
+                || recibido.compareTo(total) < 0
+                || cajaVendedor.tieneVentaRegistrada(idOrden)) {
+            return false;
+        }
+        BigDecimal vuelto = recibido.subtract(total);
+        if (vuelto.compareTo(cajaVendedor.saldoFondoCambio(getCi())) > 0) {
+            return false;
+        }
+        if (!actualizarStockDesdeVentas(ventas, idOrden, false)) {
             return false;
         }
         String nombreCliente = nombreCliente(ventas, idOrden);
@@ -245,8 +270,80 @@ public class Vendedor extends Empleado {
         if (!motorCSV.escribirCSV(ruta(ArchivosCSV.VENTAS), ventas, false)) {
             return false;
         }
+        if (!cajaVendedor.registrarVenta(getCi(), idOrden, total, recibido)) {
+            return false;
+        }
         System.out.println(generarFactura(idOrden, nombreCliente, lineasFactura(ventas, idOrden)));
         return true;
+    }
+
+    /** Calcula el total monetario de los productos seleccionados, redondeado a centavos. */
+    public BigDecimal calcularTotalVenta(Map<String, Integer> productos) {
+        if (productos == null || productos.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map.Entry<String, Integer> linea : productos.entrySet()) {
+            Producto producto = buscarEnInventario(linea.getKey());
+            if (producto == null || linea.getValue() == null || linea.getValue() <= 0) {
+                return null;
+            }
+            if (!Double.isFinite(producto.getPrecioVenta()) || producto.getPrecioVenta() <= 0) {
+                return null;
+            }
+            total = total.add(BigDecimal.valueOf(producto.getPrecioVenta())
+                    .multiply(BigDecimal.valueOf(linea.getValue())));
+        }
+        return total.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** @return saldo actual del fondo de cambio de este vendedor. */
+    public BigDecimal getSaldoFondoCambio() {
+        return cajaVendedor.saldoFondoCambio(getCi());
+    }
+
+    /** @return total histórico de ventas confirmadas y no anuladas de este vendedor. */
+    public BigDecimal getTotalVentasConfirmadas() {
+        BigDecimal total = BigDecimal.ZERO;
+        for (String[] fila : motorCSV.leerCSV(ruta(ArchivosCSV.VENTAS))) {
+            if (fila.length > 11 && fila[2].equalsIgnoreCase("CONFIRMADA")
+                    && fila[11].equalsIgnoreCase(getCi())) {
+                try {
+                    BigDecimal subtotal = new BigDecimal(fila[9]);
+                    if (subtotal.signum() <= 0) {
+                        return null;
+                    }
+                    total = total.add(subtotal);
+                } catch (NumberFormatException e) {
+                    throw new IllegalStateException("Hay una venta del vendedor con importe inválido.", e);
+                }
+            }
+        }
+        return total.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal totalOrdenProforma(String idOrden) {
+        if (idOrden == null || idOrden.isBlank()) {
+            return null;
+        }
+        return totalOrdenProforma(leerVentas(), idOrden);
+    }
+
+    private BigDecimal totalOrdenProforma(List<String[]> ventas, String idOrden) {
+        BigDecimal total = BigDecimal.ZERO;
+        boolean encontrada = false;
+        for (String[] fila : ventas) {
+            if (fila.length > 11 && fila[1].equals(idOrden) && fila[2].equals("PROFORMA")
+                    && fila[11].equals(getCi())) {
+                try {
+                    total = total.add(new BigDecimal(fila[9]));
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+                encontrada = true;
+            }
+        }
+        return encontrada ? total.setScale(2, RoundingMode.HALF_UP) : null;
     }
 
     /** Busca garantías por su código, ID de venta u orden e informa si siguen vigentes. */

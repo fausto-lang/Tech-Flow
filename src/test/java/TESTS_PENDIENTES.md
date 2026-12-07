@@ -15,7 +15,7 @@ Este archivo lista qué se debería cubrir con más tests unitarios (JUnit 5) en
 |-------|--------|
 | `services.MotorCSVTest` | Muy cubierto (lectura/escritura, comillas, delimitadores, CRLF, Unicode, rutas seguras, importar/exportar). |
 | `user.VendedorTest` | Muy cubierto (ventas, stock, garantías, caja cerrada, importar órdenes, factura, `calcularCosto`, `buscarPorRazon`). |
-| `user.GestorTest` | Bien cubierto (caja, empleados, proveedores, productos, pedidos, stock bajo, reporte). |
+| `user.AdministradorTest` | Bien cubierto (caja, empleados, proveedores, productos, pedidos, stock bajo, reporte). |
 | `user.AlmacenTest` | Bien cubierto (ingresar producto nuevo/existente, importar entradas, columnas reordenadas, filas inválidas). |
 | `services.VerificadorTest` | Parcial (credenciales in-memory y `iniciarSesion` básico). |
 | `models.InventarioTest` | Parcial (registro, búsqueda, stock, ventas, popularidad, bajo stock). |
@@ -49,7 +49,7 @@ Este archivo lista qué se debería cubrir con más tests unitarios (JUnit 5) en
 - [ ] `ingresarProductoExistente` con producto inexistente no modifica entradas.
 - [ ] `ingresarEntradaDesdeArchivo` con archivo vacío devuelve `false`.
 
-### `user.GestorTest`
+### `user.AdministradorTest`
 - [ ] `anadirEmpleado` con CI vacío devuelve `false`.
 - [ ] `anadirEmpleado` con contraseña vacía devuelve `false`.
 - [ ] `anadirProveedor` con código vacío devuelve `false`.
@@ -70,7 +70,7 @@ Este archivo lista qué se debería cubrir con más tests unitarios (JUnit 5) en
 
 ## Integración (flujo end-to-end)
 - [ ] Test que use `System.setProperty("techflow.data.dir", tempDir)` y recorra:
-  `Gestor.abrirCaja()` → `Almacen.ingresarProductoNuevo(...)` → `Vendedor.generarOrdenDeVenta(...)` → `confirmarVenta(...)` → `Gestor.listarProductosProximosAAgotarse()`.
+  `Administrador.abrirCaja()` → `Almacen.ingresarProductoNuevo(...)` → `Vendedor.generarOrdenDeVenta(...)` → `confirmarVenta(...)` → `Administrador.listarProductosProximosAAgotarse()`.
 
 ## Configuración necesaria
 - `pom.xml` ya tiene `junit-jupiter` y `maven-surefire-plugin` para que `mvn test` ejecute todo.

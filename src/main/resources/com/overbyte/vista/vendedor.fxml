@@ -49,6 +49,8 @@ styleClass="main-window vendedor-window">
                 <Label text="Sistema de gestión de inventario y ventas" styleClass="header-subtitle"/>
             </VBox>
             <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="lblResumenCaja" text="Ventas acumuladas: $0.00 | Fondo para vueltos: $0.00"
+                   styleClass="ventas-total-detalle"/>
         </HBox>
 
         <VBox spacing="14" styleClass="role-content" VBox.vgrow="ALWAYS">

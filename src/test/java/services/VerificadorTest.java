@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import user.Empleado;
-import user.Gestor;
+import user.Administrador;
 import user.Rol;
 
 @DisplayName("Verificador")
@@ -119,7 +119,7 @@ class VerificadorTest {
     void administradorInicial() {
         Verificador verificador = new Verificador(directorio);
         Empleado empleado = verificador.iniciarSesion("adm", "user", Rol.ADMINISTRADOR);
-        assertInstanceOf(Gestor.class, empleado);
+        assertInstanceOf(Administrador.class, empleado);
     }
 
     @Test
@@ -198,11 +198,11 @@ class VerificadorTest {
     }
 
     @Test
-    @DisplayName("iniciarSesion con credenciales correctas y sin rol devuelve un Gestor")
+    @DisplayName("iniciarSesion con credenciales correctas y sin rol devuelve un administrador")
     public void iniciarSesionSinRolConCredencialesCorrectasDevuelveGestor() {
         Verificador verificador = new Verificador(directorio);
         Empleado empleado = verificador.iniciarSesion("adm", "user");
-        assertInstanceOf(Gestor.class, empleado);
+        assertInstanceOf(Administrador.class, empleado);
     }
 
     @Test

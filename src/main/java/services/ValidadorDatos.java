@@ -11,16 +11,25 @@ public final class ValidadorDatos {
                 && valor.matches(".*\\p{L}.*");
     }
 
+    public static boolean nombreEmpleadoValido(String nombre) {
+        return textoValido(nombre)
+                && nombre.codePoints().filter(Character::isLetter).count() >= 3;
+    }
+
     public static boolean identificadorValido(String identificador) {
         if (identificador == null) return false;
         String valor = identificador.trim();
-        return valor.matches("[A-Za-z0-9-]{2,}");
+        return valor.matches("[A-Za-z0-9-]{7,9}");
+    }
+
+    public static boolean ciEmpleadoValida(String ci) {
+        return ci != null && ci.trim().matches("\\d{7,9}");
     }
 
     public static boolean ciValida(String ci) {
         if (ci == null) return false;
         String valor = ci.trim();
-        return valor.matches("[A-Za-z0-9-]{2,}");
+        return valor.matches("[A-Za-z0-9-]{7,9}");
     }
 
     public static boolean telefonoValido(String telefono) {

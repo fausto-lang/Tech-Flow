@@ -1,6 +1,7 @@
 package user;
 
 import java.nio.file.Path;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import models.Producto;
 import services.MotorCSV;
+import services.CajaVendedor;
 
 @DisplayName("Vendedor")
 class VendedorTest {
@@ -159,6 +161,68 @@ class VendedorTest {
         Vendedor vendedor = vendedor();
         String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 2));
         assertTrue(vendedor.confirmarVenta(orden));
+    }
+
+    @Test
+    @DisplayName("El pago insuficiente no confirma la venta ni descuenta stock")
+    void pagoInsuficienteNoConfirmaNiDescuentaStock() {
+        Vendedor vendedor = vendedor();
+        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+
+        assertFalse(vendedor.confirmarVenta(orden, new BigDecimal("129.99")));
+        assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
+        assertEquals(new BigDecimal("0.00"), vendedor.getTotalVentasConfirmadas());
+    }
+
+    @Test
+    @DisplayName("El vuelto se descuenta solo del fondo asignado y el pago queda registrado")
+    void pagoRegistraVueltoYDescuentaFondoDeCambio() {
+        Vendedor vendedor = vendedor();
+        CajaVendedor caja = new CajaVendedor(new MotorCSV(directorio));
+        assertTrue(caja.registrarAsignacion("CI-ADM", vendedor.getCi(), new BigDecimal("50.00")));
+        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+
+        assertTrue(vendedor.confirmarVenta(orden, new BigDecimal("140.00")));
+
+        assertEquals(new BigDecimal("40.00"), vendedor.getSaldoFondoCambio());
+        assertEquals(new BigDecimal("130.00"), vendedor.getTotalVentasConfirmadas());
+        List<String[]> movimientos = caja.movimientosVendedor(vendedor.getCi());
+        String[] pago = movimientos.get(1);
+        assertEquals("VENTA", pago[2]);
+        assertEquals("130.00", pago[4]);
+        assertEquals("140.00", pago[5]);
+        assertEquals("10.00", pago[6]);
+        assertEquals("-10.00", pago[7]);
+    }
+
+    @Test
+    @DisplayName("La venta se rechaza si el fondo no alcanza para el vuelto")
+    void vueltoMayorQueFondoRechazaVentaSinDescontarStock() {
+        Vendedor vendedor = vendedor();
+        CajaVendedor caja = new CajaVendedor(new MotorCSV(directorio));
+        assertTrue(caja.registrarAsignacion("CI-ADM", vendedor.getCi(), new BigDecimal("5.00")));
+        String orden = vendedor.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+
+        assertFalse(vendedor.confirmarVenta(orden, new BigDecimal("140.00")));
+        assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
+        assertEquals(new BigDecimal("5.00"), vendedor.getSaldoFondoCambio());
+    }
+
+    @Test
+    @DisplayName("El total de ventas confirmadas se calcula por vendedor y excluye ventas anuladas")
+    void totalVentasConfirmadasEsIndividualYExcluyeAnuladas() {
+        Vendedor primero = vendedor();
+        Vendedor segundo = new Vendedor("CI-OTRO", "Otro", "pw", directorio);
+        String ordenPrimero = primero.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        String ordenSegundo = segundo.generarOrdenDeVenta("Cliente", Map.of("P1", 1));
+        assertTrue(primero.confirmarVenta(ordenPrimero));
+        assertTrue(segundo.confirmarVenta(ordenSegundo));
+
+        assertEquals(new BigDecimal("130.00"), primero.getTotalVentasConfirmadas());
+        assertEquals(new BigDecimal("130.00"), segundo.getTotalVentasConfirmadas());
+        assertTrue(primero.eliminarVenta(ordenPrimero));
+        assertEquals(new BigDecimal("0.00"), primero.getTotalVentasConfirmadas());
+        assertEquals(new BigDecimal("130.00"), segundo.getTotalVentasConfirmadas());
     }
 
     @Test

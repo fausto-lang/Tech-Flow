@@ -15,8 +15,9 @@ import javafx.stage.Stage;
 import models.Producto;
 import user.Empleado;
 import user.Almacen;
-import user.Gestor;
+import user.Administrador;
 import services.MotorCSV;
+import services.ValidadorDatos;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -201,7 +202,7 @@ public class AlmacenController {
 
     @FXML
     private void mostrarDialogoRegistrarProducto() {
-        TextField id = new TextField(new Gestor(
+        TextField id = new TextField(new Administrador(
                 empleado.getCi(), empleado.getNombre(), empleado.getContrasena()
         ).generarIdProducto());
         id.setEditable(false);
@@ -220,65 +221,282 @@ public class AlmacenController {
         TextField stock = new TextField();
         stock.setPromptText("0");
 
+        Label estadoNombre = crearEstadoCampo();
+        Label estadoMarca = crearEstadoCampo();
+        Label estadoCategoria = crearEstadoCampo();
+        Label estadoDescripcion = crearEstadoCampo();
+        Label estadoPrecioEntrada = crearEstadoCampo();
+        Label estadoPrecioVenta = crearEstadoCampo();
+        Label estadoStock = crearEstadoCampo();
+        Label errorFormulario = new Label();
+        errorFormulario.getStyleClass().add("mensaje");
+        errorFormulario.setWrapText(true);
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
+
         HBox precios = new HBox(12,
-                campoDialogo("Precio de compra", precioEntrada),
-                campoDialogo("Precio de venta", precioVenta));
+                campoDialogo("Precio de compra", precioEntrada, estadoPrecioEntrada),
+                campoDialogo("Precio de venta", precioVenta, estadoPrecioVenta));
         HBox.setHgrow(precios.getChildren().get(0), Priority.ALWAYS);
         HBox.setHgrow(precios.getChildren().get(1), Priority.ALWAYS);
         VBox formulario = new VBox(10,
                 campoDialogo("ID generado automáticamente", id),
-                campoDialogo("Nombre", nombre),
-                campoDialogo("Marca", marca),
-                campoDialogo("Categoría", categoria),
-                campoDialogo("Descripción", descripcion),
+                campoDialogo("Nombre", nombre, estadoNombre),
+                campoDialogo("Marca", marca, estadoMarca),
+                campoDialogo("Categoría", categoria, estadoCategoria),
+                campoDialogo("Descripción", descripcion, estadoDescripcion),
                 precios,
-                campoDialogo("Stock inicial", stock));
+                campoDialogo("Stock inicial", stock, estadoStock),
+                errorFormulario);
         formulario.getStyleClass().add("empleado-dialog-content");
+
+        actualizarEstadoTexto(nombre, estadoNombre, "nombre", "Nombre válido");
+        actualizarEstadoTexto(marca, estadoMarca, "marca", "Marca válida");
+        actualizarEstadoCategoria(categoria, estadoCategoria);
+        actualizarEstadoTexto(descripcion, estadoDescripcion, "descripción", "Descripción válida");
+        actualizarEstadoPrecioEntrada(precioEntrada, estadoPrecioEntrada);
+        actualizarEstadoPrecioVenta(precioVenta, estadoPrecioVenta, precioEntrada);
+        actualizarEstadoStock(stock, estadoStock);
+        nombre.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoTexto(nombre, estadoNombre, "nombre", "Nombre válido");
+            limpiarErrorFormulario(errorFormulario);
+        });
+        marca.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoTexto(marca, estadoMarca, "marca", "Marca válida");
+            limpiarErrorFormulario(errorFormulario);
+        });
+        categoria.valueProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoCategoria(categoria, estadoCategoria);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        categoria.getEditor().textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoCategoria(categoria, estadoCategoria);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        descripcion.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoTexto(descripcion, estadoDescripcion, "descripción", "Descripción válida");
+            limpiarErrorFormulario(errorFormulario);
+        });
+        precioEntrada.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoPrecioEntrada(precioEntrada, estadoPrecioEntrada);
+            actualizarEstadoPrecioVenta(precioVenta, estadoPrecioVenta, precioEntrada);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        precioVenta.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoPrecioVenta(precioVenta, estadoPrecioVenta, precioEntrada);
+            limpiarErrorFormulario(errorFormulario);
+        });
+        stock.textProperty().addListener((observable, anterior, valor) -> {
+            actualizarEstadoStock(stock, estadoStock);
+            limpiarErrorFormulario(errorFormulario);
+        });
+
         Button botonGuardar = new Button("Guardar producto");
         botonGuardar.getStyleClass().add("boton-mas");
         Button botonCancelarA = new Button("Cancelar");
         botonCancelarA.getStyleClass().add("boton-rol");
         HBox botonesA = new HBox(10, botonGuardar, botonCancelarA);
         botonesA.setAlignment(Pos.CENTER_RIGHT);
-        formulario.getChildren().add(botonesA);
+        ScrollPane scrollFormulario = new ScrollPane(formulario);
+        scrollFormulario.setFitToWidth(true);
+        scrollFormulario.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollFormulario.setPrefViewportHeight(400);
+        scrollFormulario.setMaxHeight(420);
+        VBox contenidoDialogo = new VBox(10, scrollFormulario, botonesA);
         botonCancelarA.setOnAction(e -> Navegador.cerrarOverlay());
         botonGuardar.setOnAction(e -> {
-            if (nombre.getText().isBlank() || marca.getText().isBlank()
-                    || categoria.getValue() == null || categoria.getValue().trim().isBlank() || descripcion.getText().isBlank()
-                    || precioEntrada.getText().isBlank()
-                    || precioVenta.getText().isBlank() || stock.getText().isBlank()) {
-                Navegador.avisar("Datos incompletos",
-                        "Completa nombre, marca, categoría, descripción, precios y stock.");
+            limpiarErrorFormulario(errorFormulario);
+            actualizarEstadoTexto(nombre, estadoNombre, "nombre", "Nombre válido");
+            actualizarEstadoTexto(marca, estadoMarca, "marca", "Marca válida");
+            actualizarEstadoCategoria(categoria, estadoCategoria);
+            actualizarEstadoTexto(descripcion, estadoDescripcion, "descripción", "Descripción válida");
+            actualizarEstadoPrecioEntrada(precioEntrada, estadoPrecioEntrada);
+            actualizarEstadoPrecioVenta(precioVenta, estadoPrecioVenta, precioEntrada);
+            actualizarEstadoStock(stock, estadoStock);
+            if (!validarCampoFormulario(nombre, estadoNombre, errorFormulario)
+                    || !validarCampoFormulario(marca, estadoMarca, errorFormulario)
+                    || !validarCampoFormulario(categoria, estadoCategoria, errorFormulario)
+                    || !validarCampoFormulario(descripcion, estadoDescripcion, errorFormulario)
+                    || !validarCampoFormulario(precioEntrada, estadoPrecioEntrada, errorFormulario)
+                    || !validarCampoFormulario(precioVenta, estadoPrecioVenta, errorFormulario)
+                    || !validarCampoFormulario(stock, estadoStock, errorFormulario)) {
                 return;
             }
+            String categoriaProducto = valorCategoria(categoria);
             Producto producto;
             try {
                 double compra = Double.parseDouble(precioEntrada.getText().trim().replace(',', '.'));
                 double venta = Double.parseDouble(precioVenta.getText().trim().replace(',', '.'));
                 int unidades = Integer.parseInt(stock.getText().trim());
-                if (!Double.isFinite(compra) || !Double.isFinite(venta)
-                        || compra < 0 || venta < 0 || unidades < 0) {
-                    throw new NumberFormatException();
-                }
                 producto = new Producto(id.getText().trim(), nombre.getText().trim(), compra, venta,
-                    descripcion.getText().trim(), unidades, marca.getText().trim(), categoria.getValue().trim());
+                    descripcion.getText().trim(), unidades, marca.getText().trim(), categoriaProducto);
             } catch (NumberFormatException ex) {
-                Navegador.avisar("Datos inválidos",
-                        "Los precios deben ser números válidos y el stock un entero igual o mayor que cero.");
+                errorFormulario.setText("Revisa los precios y el stock: deben ser números válidos.");
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
                 return;
             }
-            Navegador.cerrarOverlay();
             if (almacen.ingresarProductoNuevo(producto)) {
+                Navegador.cerrarOverlay();
                 cargarInventario();
                 mostrarMensaje("El producto se registró correctamente.", true);
                 Navegador.avisar("Producto añadido", "El producto se registró correctamente.");
             } else {
                 mostrarMensaje("No se pudo registrar el producto. Verifica los datos.", false);
-                Navegador.avisar("No se pudo añadir", "Verifica los datos e inténtalo nuevamente.");
+                errorFormulario.setText("No se pudo guardar el producto. Revisa los datos e inténtalo nuevamente.");
+                errorFormulario.setVisible(true);
+                errorFormulario.setManaged(true);
             }
         });
         Navegador.mostrarOverlay(
-            Navegador.tarjeta("Registrar producto", "Completa los datos para agregar un producto al inventario.", formulario));
+            Navegador.tarjeta("Registrar producto",
+                    "Completa los datos para agregar un producto al inventario.", contenidoDialogo));
+    }
+
+    private Label crearEstadoCampo() {
+        Label estado = new Label();
+        estado.setWrapText(true);
+        return estado;
+    }
+
+    private void actualizarEstadoTexto(TextField campo, Label estado, String nombreCampo,
+                                       String mensajeValido) {
+        String valor = campo.getText() == null ? "" : campo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Campo obligatorio", "Campo obligatorio");
+        } else if (!ValidadorDatos.textoValido(valor)) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Escribe un texto válido para " + nombreCampo + ".", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", mensajeValido);
+        }
+    }
+
+    private void actualizarEstadoCategoria(ComboBox<String> campo, Label estado) {
+        String valor = valorCategoria(campo);
+        if (valor.isBlank()) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Selecciona una categoría", "Campo obligatorio");
+        } else if (!ValidadorDatos.textoValido(valor)) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Selecciona una categoría válida.", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Categoría válida");
+        }
+    }
+
+    private String valorCategoria(ComboBox<String> campo) {
+        String textoEditor = campo.getEditor().getText();
+        if (textoEditor != null && !textoEditor.isBlank()) {
+            return textoEditor.trim();
+        }
+        return campo.getValue() == null ? "" : campo.getValue().trim();
+    }
+
+    private void actualizarEstadoPrecioEntrada(TextField campo, Label estado) {
+        String valor = campo.getText() == null ? "" : campo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Campo obligatorio", "Campo obligatorio");
+        } else if (parsearPrecio(valor) == null) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Ingresa un precio de compra numérico mayor que cero.", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Precio de compra válido");
+        }
+    }
+
+    private void actualizarEstadoPrecioVenta(TextField campo, Label estado, TextField precioEntrada) {
+        String valor = campo.getText() == null ? "" : campo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Campo obligatorio", "Campo obligatorio");
+            return;
+        }
+        Double venta = parsearPrecio(valor);
+        if (venta == null) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Ingresa un precio de venta numérico mayor que cero.", "");
+            return;
+        }
+        Double compra = parsearPrecio(precioEntrada.getText());
+        if (compra == null) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Valida primero el precio de compra.", "");
+        } else if (venta <= compra) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "El precio de venta debe superar el precio de compra.", "");
+        } else {
+            actualizarEstadoCampo(campo, estado, true, "", "Precio de venta válido");
+        }
+    }
+
+    private void actualizarEstadoStock(TextField campo, Label estado) {
+        String valor = campo.getText() == null ? "" : campo.getText().trim();
+        if (valor.isEmpty()) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Campo obligatorio", "Campo obligatorio");
+            return;
+        }
+        try {
+            if (Integer.parseInt(valor) < 0) {
+                throw new NumberFormatException();
+            }
+            actualizarEstadoCampo(campo, estado, true, "", "Stock válido");
+        } catch (NumberFormatException ex) {
+            actualizarEstadoCampo(campo, estado, false,
+                    "Ingresa un número entero igual o mayor que cero.", "");
+        }
+    }
+
+    private Double parsearPrecio(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        try {
+            double precio = Double.parseDouble(valor.trim().replace(',', '.'));
+            return Double.isFinite(precio) && precio > 0 ? precio : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private void actualizarEstadoCampo(Region campo, Label estado, boolean valido,
+                                       String error, String pendiente) {
+        campo.getStyleClass().removeAll("campo-estado-invalido", "campo-estado-valido");
+        estado.getStyleClass().removeAll(
+                "estado-campo-error", "estado-campo-valido", "estado-campo-pendiente");
+        if (valido) {
+            campo.getStyleClass().add("campo-estado-valido");
+            estado.getStyleClass().add("estado-campo-valido");
+            estado.setText("✓ " + pendiente);
+        } else if (error.equals(pendiente)) {
+            campo.getStyleClass().add("campo-estado-invalido");
+            estado.getStyleClass().add("estado-campo-pendiente");
+            estado.setText(pendiente);
+        } else {
+            campo.getStyleClass().add("campo-estado-invalido");
+            estado.getStyleClass().add("estado-campo-error");
+            estado.setText(error);
+        }
+    }
+
+    private boolean validarCampoFormulario(Region campo, Label estado, Label errorFormulario) {
+        if (estado.getStyleClass().contains("estado-campo-valido")) {
+            return true;
+        }
+        errorFormulario.setText(estado.getText());
+        errorFormulario.setVisible(true);
+        errorFormulario.setManaged(true);
+        campo.requestFocus();
+        return false;
+    }
+
+    private void limpiarErrorFormulario(Label errorFormulario) {
+        errorFormulario.setText("");
+        errorFormulario.setVisible(false);
+        errorFormulario.setManaged(false);
     }
 
     /* ===================== ENTRADAS Y STOCK ===================== */
@@ -696,6 +914,12 @@ public class AlmacenController {
         campo.getChildren().get(0).getStyleClass().add("etiqueta");
         control.getStyleClass().add("campo");
         VBox.setVgrow(control, Priority.NEVER);
+        return campo;
+    }
+
+    private VBox campoDialogo(String titulo, Region control, Label estado) {
+        VBox campo = campoDialogo(titulo, control);
+        campo.getChildren().add(estado);
         return campo;
     }
 

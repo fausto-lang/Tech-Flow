@@ -99,6 +99,26 @@ public class ValidadorDatosTest {
     }
 
     @Test
+    @DisplayName("CI de empleado requiere ocho o nueve dígitos")
+    public void ciEmpleadoRequiereOchoONueveDigitos() {
+        assertTrue(ValidadorDatos.ciEmpleadoValida("12345678"));
+        assertTrue(ValidadorDatos.ciEmpleadoValida("123456789"));
+        assertFalse(ValidadorDatos.ciEmpleadoValida("1234567"));
+        assertFalse(ValidadorDatos.ciEmpleadoValida("1234567890"));
+        assertFalse(ValidadorDatos.ciEmpleadoValida("ABC12345"));
+    }
+
+    @Test
+    @DisplayName("El nombre de empleado requiere al menos tres letras")
+    public void nombreEmpleadoRequiereTresLetras() {
+        assertFalse(ValidadorDatos.nombreEmpleadoValido("A"));
+        assertFalse(ValidadorDatos.nombreEmpleadoValido("Al"));
+        assertTrue(ValidadorDatos.nombreEmpleadoValido("Ana"));
+        assertTrue(ValidadorDatos.nombreEmpleadoValido("José Núñez"));
+        assertFalse(ValidadorDatos.nombreEmpleadoValido("A 2"));
+    }
+
+    @Test
     @DisplayName("Telefono valido de 7 digitos devuelve true")
     public void devuelveTrueTelefonoValido() {
         assertTrue(ValidadorDatos.telefonoValido("7123456"));

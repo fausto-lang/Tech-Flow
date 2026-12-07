@@ -1,4 +1,7 @@
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
@@ -7,7 +10,7 @@ import services.ValidadorDatos;
 import services.Verificador;
 import user.Almacen;
 import user.Empleado;
-import user.Gestor;
+import user.Administrador;
 import user.Rol;
 import user.Vendedor;
 
@@ -31,7 +34,7 @@ public class Main {
 
                 System.out.println("Sesion iniciada: " + operador.getNombre() + " (" + operador.getRol() + ")");
                 switch (operador.getRol()) {
-                    case ADMINISTRADOR -> menuAdministrador(scanner, (Gestor) operador);
+                    case ADMINISTRADOR -> menuAdministrador(scanner, (Administrador) operador);
                     case CAJERO -> menuVendedor(scanner, (Vendedor) operador);
                     case ALMACENERO -> menuAlmacen(scanner, (Almacen) operador);
                 }
@@ -90,14 +93,14 @@ public class Main {
         }
     }
 
-    private static void menuAdministrador(Scanner scanner, Gestor gestor) {
+    private static void menuAdministrador(Scanner scanner, Administrador gestor) {
         boolean activo = true;
         while (activo) {
                 System.out.println("""
                     ADMINISTRADOR | 1 Abrir caja | 2 Cerrar caja | 3 Ventas diarias
                     4 Inventario | 5 Alta empleado | 6 Baja empleado | 7 Alta proveedor
-                    8 Baja proveedor | 9 Alta producto | 10 Baja producto | 11 Entradas CSV/TXT
-                    12 Entradas de hoy | 0 Cerrar sesion
+                    8 Baja proveedor | 9 Baja producto | 10 Entradas CSV/TXT
+                    11 Entradas de hoy | 12 Fondo de cambio por cajero | 0 Cerrar sesion
                     """);
             switch (leerEntero(scanner, "> ")) {
                 case 1 -> informar(gestor.abrirCaja());
@@ -121,13 +124,66 @@ public class Main {
         }
                 case 7 -> altaProveedor(scanner, gestor);
                 case 8 -> informar(gestor.eliminarProveedor(leerTexto(scanner, "ID del proveedor: ")));
-                case 9 -> altaProducto(scanner, gestor);
-                case 10 -> informar(gestor.eliminarProducto(leerTexto(scanner, "ID del producto: ")));
-                case 11 -> informar(gestor.ingresarEntradasDesdeCSV(leerTexto(scanner, "Ruta del CSV/TXT: ")));
-                case 12 -> gestor.verAnalisisEntradasDiarias();
+        case 9 -> informar(gestor.eliminarProducto(leerTexto(scanner, "ID del producto: ")));
+        case 10 -> informar(gestor.ingresarEntradasDesdeCSV(leerTexto(scanner, "Ruta del CSV/TXT: ")));
+        case 11 -> gestor.verAnalisisEntradasDiarias();
+        case 12 -> administrarFondoCambio(scanner, gestor);
                 case 0 -> activo = false;
                 default -> System.out.println("Opcion no valida.");
             }
+        }
+    }
+
+    private static void administrarFondoCambio(Scanner scanner, Administrador administrador) {
+        List<String[]> cajeros = administrador.listarCajeros();
+        if (cajeros.isEmpty()) {
+            System.out.println("No hay cajeros registrados.");
+            return;
+        }
+        System.out.println("--- CAJEROS ---");
+        for (String[] cajero : cajeros) {
+            System.out.println(cajero[0] + " | " + cajero[1]);
+        }
+        String ci = leerTexto(scanner, "CI del cajero: ");
+        BigDecimal saldo = administrador.consultarSaldoFondoCambio(ci);
+        if (saldo == null) {
+            System.out.println("El CI no corresponde a un cajero registrado.");
+            return;
+        }
+        System.out.printf(java.util.Locale.ROOT, "Fondo disponible para vueltos: $%.2f%n",
+        saldo.doubleValue());
+        for (String[] movimiento : administrador.consultarMovimientosFondoCambio(ci)) {
+            if (movimiento[2].equals("VENTA")) {
+        System.out.printf(java.util.Locale.ROOT,
+                "VENTA %s | Total: $%s | Recibido: $%s | Vuelto: $%s | Fondo: $%s%n",
+                movimiento[3], movimiento[4], movimiento[5], movimiento[6], movimiento[7]);
+            } else {
+        System.out.printf("Movimiento %s | Variacion del fondo: $%s | Admin: %s | %s%n",
+                movimiento[2], movimiento[7], movimiento[8], movimiento[9]);
+            }
+        }
+        boolean asignado = administrador.tieneAsignacionFondoCambio(ci);
+        int operacion;
+        if (!asignado) {
+            operacion = 1;
+            System.out.println("Se registrara la asignacion inicial del fondo.");
+        } else {
+            operacion = leerEntero(scanner, "1 Reponer fondo | 2 Retirar/conciliar: ");
+            if (operacion != 1 && operacion != 2) {
+        System.out.println("Operacion no valida.");
+        return;
+            }
+        }
+        BigDecimal monto = leerMontoPositivo(scanner, "Importe del movimiento: ");
+        boolean actualizado = !asignado
+        ? administrador.asignarFondoCambio(ci, monto)
+        : operacion == 1
+            ? administrador.reponerFondoCambio(ci, monto)
+            : administrador.retirarFondoCambio(ci, monto);
+        informar(actualizado);
+        if (actualizado) {
+            System.out.printf(java.util.Locale.ROOT, "Nuevo fondo disponible: $%.2f%n",
+            administrador.consultarSaldoFondoCambio(ci).doubleValue());
         }
     }
 
@@ -158,6 +214,10 @@ public class Main {
     private static void menuVendedor(Scanner scanner, Vendedor vendedor) {
         boolean activo = true;
         while (activo) {
+            System.out.printf(java.util.Locale.ROOT,
+                    "Ventas acumuladas: $%.2f | Fondo para vueltos: $%.2f%n",
+                    vendedor.getTotalVentasConfirmadas().doubleValue(),
+                    vendedor.getSaldoFondoCambio().doubleValue());
                 System.out.println("""
                     CAJERO | 1 Nueva proforma/venta | 2 Importar orden CSV/TXT
                         3 Buscar nombre o marca | 4 Consultar garantia | 0 Cerrar sesion
@@ -206,12 +266,26 @@ public class Main {
                             System.out.println("CI y telefono son obligatorios; el telefono debe tener entre 7 y 15 digitos.");
                             continue;
                         }
+                        BigDecimal total = vendedor.calcularTotalVenta(productos);
+                        if (total == null || total.signum() <= 0) {
+                            System.out.println("No se pudo calcular el total de la venta.");
+                            continue;
+                        }
+                        BigDecimal recibido = leerMontoEfectivo(scanner, total,
+                                vendedor.getSaldoFondoCambio());
+                        if (recibido == null) {
+                            return;
+                        }
                         String idOrden = vendedor.generarOrdenDeVenta(
                                 cliente, ciCliente, telefonoCliente, productos);
                         if (idOrden == null) {
                             System.out.println("No se genero la venta: revise los productos y el stock disponible.");
-                        } else if (!vendedor.confirmarVenta(idOrden)) {
+                        } else if (!vendedor.confirmarVenta(idOrden, recibido)) {
                             System.out.println("La venta no se confirmo. La proforma queda pendiente.");
+                        } else {
+                            System.out.printf(java.util.Locale.ROOT,
+                                    "Recibido: $%.2f | Vuelto: $%.2f%n",
+                                    recibido.doubleValue(), recibido.subtract(total).doubleValue());
                         }
                         return;
                     }
@@ -346,8 +420,8 @@ public class Main {
     }
 
 
-    private static void altaEmpleado(Scanner scanner, Gestor gestor) {
-        String ci = leerTexto(scanner, "CI: ");
+    private static void altaEmpleado(Scanner scanner, Administrador gestor) {
+        String ci = leerTexto(scanner, "CI (8 o 9 digitos): ");
         String nombre = leerTexto(scanner, "Nombre: ");
         String contrasena = leerTextoExacto(scanner, "Contrasena: ");
         Rol rol = seleccionarRol(scanner);
@@ -356,12 +430,12 @@ public class Main {
             informar(false);
             return;
         }
-        boolean valido = ci.matches("[A-Za-z0-9-]{2,}")
-                && ValidadorDatos.textoValido(nombre) && contrasena.length() >= 6;
+        boolean valido = ValidadorDatos.ciEmpleadoValida(ci)
+                && ValidadorDatos.nombreEmpleadoValido(nombre) && contrasena.length() >= 6;
         informar(valido && gestor.anadirEmpleado(new Empleado(ci, nombre, contrasena, rol)));
     }
 
-    private static void altaProveedor(Scanner scanner, Gestor gestor) {
+    private static void altaProveedor(Scanner scanner, Administrador gestor) {
         String id = leerTexto(scanner, "ID del proveedor: ");
         String nombre = leerTexto(scanner, "Nombre del proveedor: ");
         String contactoTexto = leerTexto(scanner, "Telefono/contacto numerico: ");
@@ -395,12 +469,6 @@ public class Main {
         informar(valido && gestor.anadirProveedor(new models.Proveedor(nombre, id, contacto)));
     }
 
-    private static void altaProducto(Scanner scanner, Gestor gestor) {
-        Producto producto = pedirProducto(scanner);
-        boolean valido = productoValidoParaAlta(producto);
-        informar(valido && gestor.anadirProducto(producto));
-    }
-
     private static Producto pedirProducto(Scanner scanner) {
         String id = leerTexto(scanner, "ID: ");
         String nombre = leerTexto(scanner, "Nombre: ");
@@ -422,7 +490,7 @@ public class Main {
                 || producto.getDescripcion() == null || producto.getDescripcion().isBlank()
                 || producto.getStock() <= 0 || !Double.isFinite(producto.getPrecioEntrada())
                 || !Double.isFinite(producto.getPrecioVenta())
-                || producto.getPrecioEntrada() < 0 || producto.getPrecioVenta() < producto.getPrecioEntrada()) {
+                || producto.getPrecioEntrada() <= 0 || producto.getPrecioVenta() <= producto.getPrecioEntrada()) {
             if (producto == null || producto.getNombre() == null || producto.getNombre().isBlank()) {
                 System.out.println("El nombre del producto es obligatorio.");
             }
@@ -469,6 +537,47 @@ public class Main {
                 System.out.println("Ingrese un numero valido.");
             }
         }
+    }
+
+    private static BigDecimal leerMontoPositivo(Scanner scanner, String mensaje) {
+        while (scanner.hasNextLine()) {
+            try {
+                BigDecimal monto = new BigDecimal(leerTexto(scanner, mensaje).replace(',', '.'))
+                        .setScale(2, RoundingMode.UNNECESSARY);
+                if (monto.signum() > 0) {
+                    return monto;
+                }
+            } catch (NumberFormatException | ArithmeticException e) {
+                System.out.println("Ingrese un importe positivo con hasta dos decimales.");
+                continue;
+            }
+            System.out.println("Ingrese un importe positivo con hasta dos decimales.");
+        }
+        return null;
+    }
+
+    private static BigDecimal leerMontoEfectivo(Scanner scanner, BigDecimal total, BigDecimal fondoCambio) {
+        while (scanner.hasNextLine()) {
+            String entrada = leerTexto(scanner, "Monto recibido en efectivo: ").replace(',', '.');
+            try {
+                BigDecimal recibido = new BigDecimal(entrada).setScale(2, RoundingMode.UNNECESSARY);
+                if (recibido.signum() < 0 || recibido.compareTo(total) < 0) {
+                    System.out.println("El monto recibido debe cubrir el total de la venta.");
+                    continue;
+                }
+                BigDecimal vuelto = recibido.subtract(total);
+                if (vuelto.compareTo(fondoCambio) > 0) {
+                    System.out.printf(java.util.Locale.ROOT,
+                            "Fondo insuficiente: vuelto $%.2f, disponible $%.2f.%n",
+                            vuelto.doubleValue(), fondoCambio.doubleValue());
+                    continue;
+                }
+                return recibido;
+            } catch (NumberFormatException | ArithmeticException e) {
+                System.out.println("Ingrese un monto valido con hasta dos decimales.");
+            }
+        }
+        return null;
     }
 
     private static void informar(boolean resultado) {

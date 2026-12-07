@@ -1,12 +1,14 @@
 package user;
 
 import java.nio.file.Path;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,8 +18,8 @@ import models.Producto;
 import models.Proveedor;
 import services.MotorCSV;
 
-@DisplayName("Gestor")
-class GestorTest {
+@DisplayName("administrador")
+class AdministradorTest {
 
     private static final String NOMBRE_INVALIDO = "@@@";
     private static final String CI_INVALIDA = "@@@";
@@ -27,8 +29,8 @@ class GestorTest {
     @TempDir
     Path directorio;
 
-    private Gestor gestor() {
-        return new Gestor("CI-ADM", "Admin", "pw", directorio);
+    private Administrador gestor() {
+        return new Administrador("CI-ADM", "Admin", "pw", directorio);
     }
 
     private Producto producto(String id, int stock) {
@@ -46,6 +48,35 @@ class GestorTest {
     }
 
     @Test
+    @DisplayName("El administrador asigna, repone y concilia el fondo de un cajero")
+    void administraFondoDeCambioDelCajero() {
+        csv().escribirCSV(csv().rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"CI-VEN", "Vendedor", "CAJERO", "pw"}));
+        Administrador administrador = gestor();
+
+        assertTrue(administrador.asignarFondoCambio("CI-VEN", new BigDecimal("50.00")));
+        assertFalse(administrador.asignarFondoCambio("CI-VEN", new BigDecimal("10.00")));
+        assertTrue(administrador.reponerFondoCambio("CI-VEN", new BigDecimal("20.00")));
+        assertFalse(administrador.retirarFondoCambio("CI-VEN", new BigDecimal("100.00")));
+        assertTrue(administrador.retirarFondoCambio("CI-VEN", new BigDecimal("15.00")));
+
+        assertEquals(new BigDecimal("55.00"), administrador.consultarSaldoFondoCambio("CI-VEN"));
+        assertEquals(3, administrador.consultarMovimientosFondoCambio("CI-VEN").size());
+    }
+
+    @Test
+    @DisplayName("El administrador no puede asignar fondos a empleados que no son cajeros")
+    void noAdministraFondoDeOtrosRoles() {
+        csv().escribirCSV(csv().rutaDatos("empleado.csv").toString(), List.of(
+                new String[]{"ci", "nombre", "rol", "contrasena"},
+                new String[]{"CI-ALM", "Almacen", "ALMACENERO", "pw"}));
+
+        assertFalse(gestor().asignarFondoCambio("CI-ALM", new BigDecimal("50.00")));
+        assertNull(gestor().consultarSaldoFondoCambio("CI-ALM"));
+    }
+
+    @Test
     @DisplayName("El gestor es una instancia de Empleado")
     void gestorEsInstanciaDeEmpleado() {
         assertTrue(gestor() instanceof Empleado);
@@ -54,14 +85,14 @@ class GestorTest {
     @Test
     @DisplayName("Abrir la caja devuelve true")
     void abrirCajaDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertTrue(gestor.abrirCaja());
     }
 
     @Test
     @DisplayName("Abrir la caja registra el estado abierta")
     void abrirCajaRegistraEstadoAbierta() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.abrirCaja();
         assertEquals("ABIERTA", csv().leerCSV(csv().rutaDatos("caja.csv").toString()).get(1)[0]);
     }
@@ -69,14 +100,14 @@ class GestorTest {
     @Test
     @DisplayName("Cerrar la caja devuelve true")
     void cerrarCajaDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertTrue(gestor.cerrarCaja());
     }
 
     @Test
     @DisplayName("Cerrar la caja registra el estado cerrada")
     void cerrarCajaRegistraEstadoCerrada() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.abrirCaja();
         gestor.cerrarCaja();
         assertEquals("CERRADA", csv().leerCSV(csv().rutaDatos("caja.csv").toString()).get(1)[0]);
@@ -85,56 +116,56 @@ class GestorTest {
     @Test
     @DisplayName("Ver ventas e ingresos diarios no lanza excepcion")
     void verVentasEIngresosDiariosNoLanzaExcepcion() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertDoesNotThrow(gestor::verVentasEIngresosDiarios);
     }
 
     @Test
     @DisplayName("Ver inventario no lanza excepcion")
     void verInventarioNoLanzaExcepcion() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertDoesNotThrow(gestor::verInventario);
     }
 
     @Test
     @DisplayName("Ver analisis de entradas diarias no lanza excepcion")
     void verAnalisisEntradasDiariasNoLanzaExcepcion() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertDoesNotThrow(gestor::verAnalisisEntradasDiarias);
     }
 
     @Test
     @DisplayName("Consultar ventas por rango con fechas nulas no lanza excepcion")
     void consultarVentasRangoFechasNulasNoLanzaExcepcion() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertDoesNotThrow(() -> gestor.consultarVentasPorRangoFechas(null, null));
     }
 
     @Test
     @DisplayName("Consultar ventas por rango con fecha fin menor a inicio no lanza excepcion")
     void consultarVentasRangoFechaFinMenorNoLanzaExcepcion() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertDoesNotThrow(() -> gestor.consultarVentasPorRangoFechas(LocalDate.now(), LocalDate.now().minusDays(1)));
     }
 
     @Test
     @DisplayName("Registrar entrada de producto devuelve true")
     void registrarEntradaProductoDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertTrue(gestor.ingresarEntradaProducto(producto("P1", 4)));
     }
 
     @Test
     @DisplayName("Registrar entrada de producto nulo devuelve false")
     void registrarEntradaProductoNuloDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertFalse(gestor.ingresarEntradaProducto(null));
     }
 
     @Test
     @DisplayName("Registrar entrada de producto actualiza el stock en inventario")
     void registrarEntradaProductoActualizaStock() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.ingresarEntradaProducto(producto("P1", 4));
         assertEquals("4", csv().leerCSV(csv().rutaDatos("inventario.csv").toString()).get(1)[7]);
     }
@@ -142,7 +173,7 @@ class GestorTest {
     @Test
     @DisplayName("Registrar entrada de producto deja registro en entradas")
     void registrarEntradaProductoDejaRegistroEnEntradas() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.ingresarEntradaProducto(producto("P1", 4));
         assertEquals(2, csv().leerCSV(csv().rutaDatos("entradas.csv").toString()).size());
     }
@@ -150,7 +181,7 @@ class GestorTest {
     @Test
     @DisplayName("Importar entradas desde CSV devuelve true")
     void importarEntradasDesdeCSVDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         csv().escribirCSV(csv().rutaDatos("proveedores.csv").toString(), List.of(
                 new String[]{"idProveedor", "nombreProveedor", "contactoProveedor"},
                 new String[]{"PROV-1", "Proveedor", "123"}));
@@ -164,14 +195,14 @@ class GestorTest {
     @Test
     @DisplayName("Importar entradas desde ruta vacia devuelve false")
     void importarEntradasDesdeRutaVaciaDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertFalse(gestor.ingresarEntradasDesdeCSV(""));
     }
 
     @Test
     @DisplayName("Importar entradas actualiza el stock del producto")
     void importarEntradasActualizaStock() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         csv().escribirCSV(csv().rutaDatos("proveedores.csv").toString(), List.of(
                 new String[]{"idProveedor", "nombreProveedor", "contactoProveedor"},
                 new String[]{"PROV-1", "Proveedor", "123"}));
@@ -186,16 +217,24 @@ class GestorTest {
     @Test
     @DisplayName("Agregar un empleado devuelve true")
     void agregarEmpleadoDevuelveTrue() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("CI-2", "Bea", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO);
         assertTrue(gestor.anadirEmpleado(empleado));
+    }
+
+    @Test
+    @DisplayName("Agregar un empleado con un nombre de menos de tres letras devuelve false")
+    void agregarEmpleadoNombreCortoDevuelveFalse() {
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("12345678", "Al", "pw1234", Rol.CAJERO);
+        assertFalse(gestor.anadirEmpleado(empleado));
     }
 
     @Test
     @DisplayName("Agregar un empleado duplicado devuelve false")
     void agregarEmpleadoDuplicadoDevuelveFalse() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("CI-2", "Bea", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO);
         gestor.anadirEmpleado(empleado);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
@@ -203,30 +242,30 @@ class GestorTest {
     @Test
     @DisplayName("Eliminar un empleado existente devuelve true")
     void eliminarEmpleadoExistenteDevuelveTrue() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("CI-2", "Bea", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("12345678", "Bea", "pw1234", Rol.CAJERO);
         gestor.anadirEmpleado(empleado);
-        assertTrue(gestor.eliminarEmpleado("CI-2"));
+        assertTrue(gestor.eliminarEmpleado("12345678"));
     }
 
     @Test
     @DisplayName("Eliminar un empleado inexistente devuelve false")
     void eliminarEmpleadoInexistenteDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertFalse(gestor.eliminarEmpleado("NO-EXISTE"));
     }
 
     @Test
     @DisplayName("Agregar un empleado nulo devuelve false")
     void agregarEmpleadoNuloDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertFalse(gestor.anadirEmpleado(null));
     }
 
     @Test
     @DisplayName("Agregar un proveedor devuelve true")
     void agregarProveedorDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Proveedor proveedor = new Proveedor("Proveedor", "PROV-01", 70123456);
         assertTrue(gestor.anadirProveedor(proveedor));
     }
@@ -234,7 +273,7 @@ class GestorTest {
     @Test
     @DisplayName("Generar ID de proveedor devuelve un código único y persistible")
     void generarIdProveedorDevuelveCodigoUnicoYPersistible() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         String id = gestor.generarIdProveedor();
 
         assertTrue(id.matches("PROV-[0-9A-F]{8}"));
@@ -245,7 +284,7 @@ class GestorTest {
     @Test
     @DisplayName("Agregar un proveedor duplicado devuelve false")
     void agregarProveedorDuplicadoDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Proveedor proveedor = new Proveedor("Proveedor", "PROV-01", 70123456);
         gestor.anadirProveedor(proveedor);
         assertFalse(gestor.anadirProveedor(proveedor));
@@ -254,7 +293,7 @@ class GestorTest {
     @Test
     @DisplayName("Eliminar un proveedor existente devuelve true")
     void eliminarProveedorExistenteDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Proveedor proveedor = new Proveedor("Proveedor", "PROV-01", 70123456);
         gestor.anadirProveedor(proveedor);
         assertTrue(gestor.eliminarProveedor("PROV-01"));
@@ -263,21 +302,52 @@ class GestorTest {
     @Test
     @DisplayName("Eliminar un proveedor inexistente devuelve false")
     void eliminarProveedorInexistenteDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertFalse(gestor.eliminarProveedor("NO-EXISTE"));
     }
 
     @Test
     @DisplayName("Agregar un producto devuelve true")
     void agregarProductoDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertTrue(gestor.anadirProducto(producto("P1", 4)));
+    }
+
+    @Test
+    @DisplayName("Actualizar un producto conserva su stock y modifica sus datos")
+    void actualizarProductoConservaStockYModificaDatos() {
+        Administrador gestor = gestor();
+        gestor.anadirProducto(producto("P1", 4));
+        Producto actualizado = new Producto(
+                "P1", "Producto actualizado", 12.0, 20.0, "Descripción nueva", 99, "Marca nueva", "Categoría nueva");
+
+        assertTrue(gestor.actualizarProducto(actualizado));
+        String[] fila = csv().leerCSV(csv().rutaDatos("inventario.csv").toString()).get(1);
+        assertEquals("Producto actualizado", fila[1]);
+        assertEquals("12.00", fila[5]);
+        assertEquals("20.00", fila[6]);
+        assertEquals("4", fila[7]);
+    }
+
+    @Test
+    @DisplayName("Actualizar un producto rechaza nombre inválido y venta no superior a compra")
+    void actualizarProductoRechazaDatosInvalidosSinModificarlo() {
+        Administrador gestor = gestor();
+        gestor.anadirProducto(producto("P1", 4));
+        Producto nombreInvalido = new Producto("P1", "@@@", 10.0, 15.0, "desc", 4, "Marca", "Cat");
+        Producto margenInvalido = new Producto("P1", "Producto válido", 10.0, 10.0, "desc", 4, "Marca", "Cat");
+
+        assertFalse(gestor.actualizarProducto(nombreInvalido));
+        assertFalse(gestor.actualizarProducto(margenInvalido));
+        String[] fila = csv().leerCSV(csv().rutaDatos("inventario.csv").toString()).get(1);
+        assertEquals("Producto P1", fila[1]);
+        assertEquals("15.00", fila[6]);
     }
 
     @Test
     @DisplayName("Generar ID de producto devuelve un código único y persistible")
     void generarIdProductoDevuelveCodigoUnicoYPersistible() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         String id = gestor.generarIdProducto();
 
         assertTrue(id.matches("PROD-[0-9A-F]{8}"));
@@ -288,7 +358,7 @@ class GestorTest {
     @Test
     @DisplayName("Agregar un producto duplicado devuelve false")
     void agregarProductoDuplicadoDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.anadirProducto(producto("P1", 4));
         assertFalse(gestor.anadirProducto(producto("P1", 4)));
     }
@@ -296,7 +366,7 @@ class GestorTest {
     @Test
     @DisplayName("Eliminar un producto existente devuelve true")
     void eliminarProductoExistenteDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.anadirProducto(producto("P1", 4));
         assertTrue(gestor.eliminarProducto("P1"));
     }
@@ -304,14 +374,14 @@ class GestorTest {
     @Test
     @DisplayName("Eliminar un producto inexistente devuelve false")
     void eliminarProductoInexistenteDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         assertFalse(gestor.eliminarProducto("NO-EXISTE"));
     }
 
     @Test
     @DisplayName("Generar pedido para proveedor registrado no lanza excepcion")
     void generarPedidoProveedorRegistradoNoLanzaExcepcion() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         csv().escribirCSV(csv().rutaDatos("proveedores.csv").toString(), List.of(
                 new String[]{"idProveedor", "nombreProveedor", "contactoProveedor"},
                 new String[]{"PROV-1", "Proveedor", "123"}));
@@ -321,7 +391,7 @@ class GestorTest {
     @Test
     @DisplayName("Generar pedido registra dos filas en el archivo de pedidos")
     void generarPedidoRegistraDosFilasEnPedidosCSV() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         csv().escribirCSV(csv().rutaDatos("proveedores.csv").toString(), List.of(
                 new String[]{"idProveedor", "nombreProveedor", "contactoProveedor"},
                 new String[]{"PROV-1", "Proveedor", "123"}));
@@ -332,7 +402,7 @@ class GestorTest {
     @Test
     @DisplayName("Listar productos proximos a agotarse devuelve uno")
     void listarProductosProximosAAgotarseDevuelveUno() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.anadirProducto(producto("P1", 3));
         gestor.anadirProducto(producto("P2", 20));
         assertEquals(1, gestor.listarProductosProximosAAgotarse().size());
@@ -341,7 +411,7 @@ class GestorTest {
     @Test
     @DisplayName("Exportar reporte devuelve true")
     void exportarReporteDevuelveTrue() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.anadirProducto(producto("P1", 3));
         gestor.anadirProducto(producto("P2", 20));
         String salida = directorio.resolve("reporte.csv").toString();
@@ -351,7 +421,7 @@ class GestorTest {
     @Test
     @DisplayName("El reporte exportado tiene la cabecera tipo")
     void reporteExportadoTieneCabeceraTipo() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.anadirProducto(producto("P1", 3));
         gestor.anadirProducto(producto("P2", 20));
         String salida = directorio.resolve("reporte.csv").toString();
@@ -402,7 +472,7 @@ class GestorTest {
     @Test
     @DisplayName("Agregar producto con precio no finito devuelve false")
     void agregarProductoPrecioNoFinitoDevuelveFalse() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-NAN", "Producto", Double.NaN, 15.0,
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
@@ -411,7 +481,7 @@ class GestorTest {
     @Test
     @DisplayName("Producto con precio no finito no se persiste en inventario")
     void productoPrecioNoFinitoNoSePersiste() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-NAN", "Producto", Double.NaN, 15.0,
                 "desc", 1, "Marca", "Cat");
         gestor.anadirProducto(producto);
@@ -421,7 +491,7 @@ class GestorTest {
     @Test
     @DisplayName("Un pedido invalido no crea un archivo de pedidos")
     void pedidoInvalidoNoPersiste() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
 
         gestor.generarPedidoProveedor("PROV-INEXISTENTE", List.of(producto("P1", 3)));
 
@@ -431,7 +501,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un empleado con nombre simbolico")
     public void rechazaEmpleadoConNombreSimbolico() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Empleado empleado = new Empleado("12345678", NOMBRE_INVALIDO, "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
@@ -439,7 +509,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un empleado con ci simbolica")
     public void rechazaEmpleadoConCiSimbolica() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Empleado empleado = new Empleado(CI_INVALIDA, "Beatriz", "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
@@ -447,7 +517,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un empleado con contrasena menor a seis caracteres")
     public void rechazaEmpleadoConContrasenaCorta() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Empleado empleado = new Empleado("12345678", "Beatriz", CONTRASENA_CORTA, Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
@@ -455,7 +525,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un empleado con nombre duplicado aunque la ci sea distinta")
     public void rechazaEmpleadoConNombreDuplicado() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         gestor.anadirEmpleado(new Empleado("12345678", "Beatriz", "pw1234", Rol.CAJERO));
         Empleado duplicado = new Empleado("87654321", "Beatriz", "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(duplicado));
@@ -464,7 +534,7 @@ class GestorTest {
     @Test
     @DisplayName("Acepta un empleado con nombre acentuado")
     public void aceptaEmpleadoConNombreAcentuado() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Empleado empleado = new Empleado("12345678", NOMBRE_CON_ACENTOS, "pw1234", Rol.CAJERO);
         assertTrue(gestor.anadirEmpleado(empleado));
     }
@@ -472,7 +542,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un proveedor con nombre simbolico")
     public void rechazaProveedorConNombreSimbolico() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Proveedor proveedor = new Proveedor(NOMBRE_INVALIDO, "PROV-X", 70123456);
         assertFalse(gestor.anadirProveedor(proveedor));
     }
@@ -480,7 +550,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un proveedor con telefono de menos de siete digitos")
     public void rechazaProveedorConTelefonoCorto() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Proveedor proveedor = new Proveedor("Proveedor Válido", "PROV-X", 123);
         assertFalse(gestor.anadirProveedor(proveedor));
     }
@@ -488,7 +558,7 @@ class GestorTest {
     @Test
     @DisplayName("Acepta un proveedor con telefono de siete digitos")
     public void aceptaProveedorConTelefonoValido() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Proveedor proveedor = new Proveedor("Proveedor Válido", "PROV-X", 70123456);
         assertTrue(gestor.anadirProveedor(proveedor));
     }
@@ -496,7 +566,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con nombre simbolico")
     public void rechazaProductoConNombreSimbolico() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", NOMBRE_INVALIDO, 10.0, 15.0,
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
@@ -505,7 +575,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con marca vacia")
     public void rechazaProductoConMarcaVacia() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", "Producto Válido", 10.0, 15.0,
                 "desc", 1, "", "Cat");
         assertFalse(gestor.anadirProducto(producto));
@@ -514,7 +584,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con categoria vacia")
     public void rechazaProductoConCategoriaVacia() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", "Producto Válido", 10.0, 15.0,
                 "desc", 1, "Marca", "");
         assertFalse(gestor.anadirProducto(producto));
@@ -523,7 +593,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con precio de venta menor al de compra")
     public void rechazaProductoConPrecioVentaMenorAlCosto() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", "Producto Válido", 100.0, 90.0,
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
@@ -532,7 +602,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con precio de compra cero")
     public void rechazaProductoConPrecioCompraCero() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", "Producto Válido", 0.0, 15.0,
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
@@ -541,7 +611,7 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con precio de venta cero")
     public void rechazaProductoConPrecioVentaCero() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", "Producto Válido", 10.0, 0.0,
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
@@ -550,32 +620,32 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un producto con precio de venta igual al de compra")
     public void rechazaProductoConPrecioVentaIgualAlCosto() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Producto producto = new Producto("P-X", "Producto Válido", 10.0, 10.0,
                 "desc", 1, "Marca", "Cat");
         assertFalse(gestor.anadirProducto(producto));
     }
 
     @Test
-    @DisplayName("Rechaza un empleado con CI menor al minimo de Bolivia")
+    @DisplayName("Rechaza un empleado con CI de siete dígitos")
     public void rechazaEmpleadoConCiMenorAlMinimo() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("2999999", "Beatriz", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("1234567", "Beatriz", "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
 
     @Test
-    @DisplayName("Rechaza un empleado con CI mayor al maximo de Bolivia")
+    @DisplayName("Rechaza un empleado con CI de diez dígitos")
     public void rechazaEmpleadoConCiMayorAlMaximo() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("25000001", "Beatriz", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("1234567890", "Beatriz", "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
 
     @Test
     @DisplayName("Rechaza un empleado con CI no numerica")
     public void rechazaEmpleadoConCiNoNumerica() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Empleado empleado = new Empleado("ABC1234", "Beatriz", "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
@@ -583,32 +653,32 @@ class GestorTest {
     @Test
     @DisplayName("Rechaza un empleado con codigo ADM-001")
     public void rechazaEmpleadoConCodigoAdm001() {
-        Gestor gestor = gestor();
+        Administrador gestor = gestor();
         Empleado empleado = new Empleado("ADM-001", "Beatriz", "pw1234", Rol.CAJERO);
         assertFalse(gestor.anadirEmpleado(empleado));
     }
 
     @Test
-    @DisplayName("Acepta un empleado con CI en rango minimo de Bolivia")
+    @DisplayName("Acepta un empleado con CI de ocho dígitos")
     public void aceptaEmpleadoConCiMinima() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("3000000", "Beatriz", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("12345678", "Beatriz", "pw1234", Rol.CAJERO);
         assertTrue(gestor.anadirEmpleado(empleado));
     }
 
     @Test
-    @DisplayName("Acepta un empleado con CI en rango maximo de Bolivia")
+    @DisplayName("Acepta un empleado con CI de nueve dígitos")
     public void aceptaEmpleadoConCiMaxima() {
-        Gestor gestor = gestor();
-        Empleado empleado = new Empleado("25000000", "Beatriz", "pw1234", Rol.CAJERO);
+        Administrador gestor = gestor();
+        Empleado empleado = new Empleado("123456789", "Beatriz", "pw1234", Rol.CAJERO);
         assertTrue(gestor.anadirEmpleado(empleado));
     }
 
     @Test
     @DisplayName("Empleado invalido por CI no se persiste en empleados")
     public void empleadoConCiInvalidaNoSePersiste() {
-        Gestor gestor = gestor();
-        gestor.anadirEmpleado(new Empleado("2999999", "Beatriz", "pw1234", Rol.CAJERO));
+        Administrador gestor = gestor();
+        gestor.anadirEmpleado(new Empleado("1234567", "Beatriz", "pw1234", Rol.CAJERO));
         assertFalse(csv().existeArchivo(csv().rutaDatos("empleado.csv").toString()));
     }
 }

@@ -9,7 +9,7 @@ import java.util.Map;
 
 import user.Almacen;
 import user.Empleado;
-import user.Gestor;
+import user.Administrador;
 import user.Rol;
 import user.Vendedor;
 
@@ -63,7 +63,7 @@ public class Verificador {
                     return null;
                 }
                 return switch (rol) {
-                    case ADMINISTRADOR -> new Gestor(fila[ciCol], fila[nombreCol], contrasenaIngresada,
+                    case ADMINISTRADOR -> new Administrador(fila[ciCol], fila[nombreCol], contrasenaIngresada,
                             motorCSV.rutaDatos("").toAbsolutePath());
                     case CAJERO -> new Vendedor(fila[ciCol], fila[nombreCol], contrasenaIngresada,
                             motorCSV.rutaDatos("").toAbsolutePath());

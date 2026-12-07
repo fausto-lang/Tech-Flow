@@ -41,6 +41,9 @@
 
 .mensaje          { -fx-font-size: 12px; -fx-text-fill: -fx-peligro; }
 .mensaje-ok       { -fx-text-fill: -fx-ok; }
+.estado-campo-error { -fx-text-fill: -fx-peligro; -fx-font-size: 11px; }
+.estado-campo-pendiente { -fx-text-fill: -fx-texto-suave; -fx-font-size: 11px; }
+.estado-campo-valido { -fx-text-fill: -fx-ok; -fx-font-size: 11px; }
 
 .caja-abierta     { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -fx-ok; }
 .caja-cerrada     { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -fx-peligro; }
@@ -72,6 +75,8 @@
     -fx-padding: 7px 9px;
 }
 .campo { -fx-padding: 10px; -fx-font-size: 13px; }
+.campo-estado-invalido { -fx-border-color: -fx-peligro; }
+.campo-estado-valido { -fx-border-color: -fx-ok; }
 .text-field:focused, .password-field:focused, .combo-box:focused {
     -fx-border-color: -fx-primario;
     -fx-effect: dropshadow(gaussian, rgba(142, 79, 201, 0.25), 6, 0.2, 0, 0);

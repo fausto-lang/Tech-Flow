@@ -1,6 +1,7 @@
 package user;
 
 import config.ArchivosCSV;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
@@ -12,24 +13,65 @@ import java.util.UUID;
 import models.Producto;
 import models.Proveedor;
 import services.MotorCSV;
+import services.CajaVendedor;
 import services.ValidadorDatos;
 
-/** Administrador con acceso a caja, reportes, personal, proveedores e inventario. */
-public class Gestor extends Empleado {
+/** Clase Administrador con acceso a caja, reportes, personal, proveedores e inventario. */
+public class Administrador extends Empleado {
 
     private static final String[] CABECERA_EMPLEADOS = {"ci", "nombre", "rol", "contrasena"};
     private static final String[] CABECERA_PROVEEDORES = {"idProveedor", "nombreProveedor", "contactoProveedor"};
     private static final int STOCK_CRITICO = 5;
 
     private final MotorCSV motorCSV;
+    private final CajaVendedor cajaVendedor;
 
-    public Gestor(String ci, String nombre, String contrasena) {
+    public Administrador(String ci, String nombre, String contrasena) {
         this(ci, nombre, contrasena, Paths.get(System.getProperty("techflow.data.dir", "data")));
     }
 
-    public Gestor(String ci, String nombre, String contrasena, Path directorioDatos) {
+    public Administrador(String ci, String nombre, String contrasena, Path directorioDatos) {
         super(ci, nombre, contrasena, Rol.ADMINISTRADOR);
         this.motorCSV = new MotorCSV(directorioDatos);
+        this.cajaVendedor = new CajaVendedor(motorCSV);
+    }
+
+    public BigDecimal consultarSaldoFondoCambio(String ciVendedor) {
+        return esCajeroRegistrado(ciVendedor) ? cajaVendedor.saldoFondoCambio(ciVendedor) : null;
+    }
+
+    public List<String[]> consultarMovimientosFondoCambio(String ciVendedor) {
+        return esCajeroRegistrado(ciVendedor)
+                ? cajaVendedor.movimientosVendedor(ciVendedor) : List.of();
+    }
+
+    public boolean tieneAsignacionFondoCambio(String ciVendedor) {
+        return esCajeroRegistrado(ciVendedor) && cajaVendedor.tieneAsignacionInicial(ciVendedor);
+    }
+
+    public boolean asignarFondoCambio(String ciVendedor, BigDecimal monto) {
+        return esCajeroRegistrado(ciVendedor)
+                && cajaVendedor.registrarAsignacion(getCi(), ciVendedor, monto);
+    }
+
+    public boolean reponerFondoCambio(String ciVendedor, BigDecimal monto) {
+        return esCajeroRegistrado(ciVendedor)
+                && cajaVendedor.registrarReposicion(getCi(), ciVendedor, monto);
+    }
+
+    public boolean retirarFondoCambio(String ciVendedor, BigDecimal monto) {
+        return esCajeroRegistrado(ciVendedor)
+                && cajaVendedor.registrarRetiro(getCi(), ciVendedor, monto);
+    }
+
+    public List<String[]> listarCajeros() {
+        List<String[]> resultado = new ArrayList<>();
+        for (String[] fila : motorCSV.leerCSV(ruta(ArchivosCSV.EMPLEADOS))) {
+            if (fila.length > 2 && fila[2].equalsIgnoreCase(Rol.CAJERO.name())) {
+                resultado.add(new String[]{fila[0], fila[1]});
+            }
+        }
+        return resultado;
     }
 
     public boolean abrirCaja() {
@@ -114,18 +156,19 @@ public class Gestor extends Empleado {
     public boolean anadirEmpleado(Empleado empleado) {
         if (empleado == null || vacio(empleado.getCi()) || vacio(empleado.getNombre())
                 || !ValidadorDatos.contrasenaValida(empleado.getContrasena()) || empleado.getRol() == null
-                || !ValidadorDatos.identificadorValido(empleado.getCi())
-                || !ValidadorDatos.textoValido(empleado.getNombre())) {
+                || !ValidadorDatos.ciEmpleadoValida(empleado.getCi())
+                || !ValidadorDatos.nombreEmpleadoValido(empleado.getNombre())) {
             return false;
         }
+        String ci = empleado.getCi().trim();
         List<String[]> filas = leerConCabecera(ArchivosCSV.EMPLEADOS, CABECERA_EMPLEADOS);
-        if (existeValor(filas, 0, empleado.getCi())) {
+        if (existeValor(filas, 0, ci)) {
             return false;
         }
         if (existeValor(filas, 1, empleado.getNombre())) {
             return false;
         }
-        filas.add(new String[]{empleado.getCi(), empleado.getNombre(), empleado.getRol().name(), empleado.getContrasena()});
+        filas.add(new String[]{ci, empleado.getNombre(), empleado.getRol().name(), empleado.getContrasena()});
         return motorCSV.escribirCSV(ruta(ArchivosCSV.EMPLEADOS), filas, false);
     }
 
@@ -174,15 +217,7 @@ public class Gestor extends Empleado {
     }
 
     public boolean anadirProducto(Producto producto) {
-        if (producto == null || vacio(producto.getIdProducto()) || vacio(producto.getNombre())
-                || producto.getStock() < 0 || !Double.isFinite(producto.getPrecioEntrada())
-                || !Double.isFinite(producto.getPrecioVenta())
-                || producto.getPrecioEntrada() <= 0 || producto.getPrecioVenta() <= 0
-                || producto.getPrecioVenta() <= producto.getPrecioEntrada()
-                || !ValidadorDatos.textoValido(producto.getNombre())
-                || !ValidadorDatos.textoValido(producto.getMarca())
-                || !ValidadorDatos.textoValido(producto.getCategoria())
-                || !ValidadorDatos.textoValido(producto.getDescripcion())) {
+        if (!productoValido(producto)) {
             return false;
         }
         List<String[]> filas = leerConCabecera(ArchivosCSV.INVENTARIO, ArchivosCSV.INVENTARIO_ENCABEZADO);
@@ -190,6 +225,36 @@ public class Gestor extends Empleado {
             return false;
         }
         filas.add(filaProducto(producto));
+        return motorCSV.escribirCSV(ruta(ArchivosCSV.INVENTARIO), filas, false);
+    }
+
+    public boolean actualizarProducto(Producto producto) {
+        if (!productoValido(producto)) {
+            return false;
+        }
+        List<String[]> filas = motorCSV.leerCSV(ruta(ArchivosCSV.INVENTARIO));
+        int indiceProducto = -1;
+        for (int i = 1; i < filas.size(); i++) {
+            String[] fila = filas.get(i);
+            if (fila.length >= 8 && fila[0].equalsIgnoreCase(producto.getIdProducto())) {
+                if (indiceProducto >= 0) {
+                    return false;
+                }
+                indiceProducto = i;
+            }
+        }
+        if (indiceProducto < 0) {
+            return false;
+        }
+
+        String[] filaActualizada = filas.get(indiceProducto).clone();
+        filaActualizada[1] = producto.getNombre();
+        filaActualizada[2] = producto.getMarca();
+        filaActualizada[3] = producto.getCategoria();
+        filaActualizada[4] = producto.getDescripcion();
+        filaActualizada[5] = String.format(java.util.Locale.ROOT, "%.2f", producto.getPrecioEntrada());
+        filaActualizada[6] = String.format(java.util.Locale.ROOT, "%.2f", producto.getPrecioVenta());
+        filas.set(indiceProducto, filaActualizada);
         return motorCSV.escribirCSV(ruta(ArchivosCSV.INVENTARIO), filas, false);
     }
 
@@ -270,6 +335,19 @@ public class Gestor extends Empleado {
         return motorCSV.escribirCSV(ruta(ArchivosCSV.CAJA), filas, false);
     }
 
+    private boolean esCajeroRegistrado(String ciVendedor) {
+        if (ciVendedor == null || ciVendedor.isBlank()) {
+            return false;
+        }
+        for (String[] fila : motorCSV.leerCSV(ruta(ArchivosCSV.EMPLEADOS))) {
+            if (fila.length > 2 && fila[0].equalsIgnoreCase(ciVendedor.trim())
+                    && fila[2].equalsIgnoreCase(Rol.CAJERO.name())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean eliminarPorClave(String archivo, String clave) {
         if (vacio(clave)) {
             return false;
@@ -327,6 +405,17 @@ public class Gestor extends Empleado {
                 producto.getDescripcion(), String.format(java.util.Locale.ROOT, "%.2f", producto.getPrecioEntrada()),
                 String.format(java.util.Locale.ROOT, "%.2f", producto.getPrecioVenta()),
                 String.valueOf(producto.getStock())};
+    }
+
+    private boolean productoValido(Producto producto) {
+        return producto != null && !vacio(producto.getIdProducto()) && !vacio(producto.getNombre())
+                && producto.getStock() >= 0 && Double.isFinite(producto.getPrecioEntrada())
+                && Double.isFinite(producto.getPrecioVenta())
+                && producto.getPrecioEntrada() > 0 && producto.getPrecioVenta() > producto.getPrecioEntrada()
+                && ValidadorDatos.textoValido(producto.getNombre())
+                && ValidadorDatos.textoValido(producto.getMarca())
+                && ValidadorDatos.textoValido(producto.getCategoria())
+                && ValidadorDatos.textoValido(producto.getDescripcion());
     }
 
     private String ruta(String archivo) {
