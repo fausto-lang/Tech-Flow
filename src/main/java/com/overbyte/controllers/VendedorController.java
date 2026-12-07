@@ -11,6 +11,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import models.CompraCliente;
 import models.Producto;
 import user.Empleado;
 import user.Vendedor;
@@ -731,26 +732,151 @@ public class VendedorController {
     @FXML
     private void eliminarVenta() {
         Navegador.pedirTexto("Anular compra o proforma",
-            "Ingresa el ID de venta u orden que deseas anular:",
-            "Ej. VEN-12345678 u ORD-12345678", id -> {
-            String referencia = id.trim();
-            if (referencia.isEmpty()) {
-                mostrarMensaje("Ingresa el ID de la compra o proforma.");
+            "Ingresa la CI del cliente para listar sus compras y verificar el plazo de devolución:",
+            "Ej. 12345678", ci -> {
+            String ciBuscada = ci == null ? "" : ci.trim();
+            if (ciBuscada.isEmpty()) {
+                mostrarMensaje("Ingresa la CI del cliente.");
                 return;
             }
-            Navegador.confirmar("Confirmar anulación",
-                "¿Anular la compra o proforma " + referencia + "? Las compras confirmadas devolverán sus unidades al inventario. Esta acción no se puede deshacer.",
-                () -> {
-                    if (vendedor.eliminarVenta(referencia)) {
-                        actualizarResumenCaja();
-                        if (!campoBusqueda.getText().isBlank()) {
-                            buscarProducto();
-                        }
-                        mostrarMensajeExito("Compra o proforma anulada: " + referencia);
-                    } else {
-                        mostrarMensaje("No se pudo anular. Verifica el ID o el estado de la compra.");
-                    }
-                });
+            List<CompraCliente> compras = vendedor.buscarComprasCliente(ciBuscada);
+            if (compras.isEmpty()) {
+                Navegador.avisar("Sin compras activas",
+                    "No se encontraron compras ni proformas activas para la CI " + ciBuscada + ".");
+                return;
+            }
+            mostrarComprasCliente(ciBuscada, compras);
+        });
+    }
+
+    /** Lista las compras del cliente y permite anular solo las que están dentro del plazo. */
+    private void mostrarComprasCliente(String ci, List<CompraCliente> compras) {
+        VBox lista = new VBox(8);
+        lista.setFillWidth(true);
+        for (CompraCliente compra : compras) {
+            lista.getChildren().add(crearFilaCompra(compra));
+        }
+
+        ScrollPane scroll = new ScrollPane(lista);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(330);
+        scroll.setMaxHeight(350);
+        scroll.getStyleClass().add("rejilla");
+
+        Button cancelar = new Button("Cancelar");
+        cancelar.getStyleClass().add("boton-rol");
+        cancelar.setOnAction(e -> Navegador.cerrarOverlay());
+        HBox acciones = new HBox(cancelar);
+        acciones.setAlignment(Pos.CENTER_RIGHT);
+
+        VBox tarjeta = Navegador.tarjeta(
+            "Compras de CI " + ci,
+            "Límite de devolución: " + Vendedor.DIAS_LIMITE_DEVOLUCION
+                + " días. Solo se pueden anular compras confirmadas dentro del plazo.",
+            scroll, acciones);
+        tarjeta.getStyleClass().remove("overlay-tarjeta");
+        tarjeta.getStyleClass().add("overlay-tarjeta--ancha");
+        double anchoVentana = Navegador.ventana() != null
+                ? Navegador.ventana().getWidth() : 1100;
+        double ancho = Math.max(880, Math.min(980, anchoVentana * 0.86));
+        tarjeta.setMinWidth(ancho);
+        tarjeta.setPrefWidth(ancho);
+        tarjeta.setMaxWidth(ancho);
+        Navegador.mostrarOverlay(tarjeta);
+    }
+
+    private HBox crearFilaCompra(CompraCliente compra) {
+        HBox fila = new HBox(12);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        fila.setMaxWidth(Double.MAX_VALUE);
+        fila.getStyleClass().add("fila-datos");
+
+        VBox datos = new VBox(3);
+        datos.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(datos, Priority.ALWAYS);
+
+        String referencia = compra.getReferencia();
+        if (compra.getLineas() > 1) {
+            referencia += " · " + compra.getLineas() + " líneas";
+        }
+        Label lblReferencia = new Label(referencia);
+        lblReferencia.getStyleClass().add("venta-producto-id");
+
+        Label lblFecha = new Label("Fecha: " + formatearFechaCompra(compra.getFecha()));
+        lblFecha.getStyleClass().add("texto-secundario");
+
+        Label lblProductos = new Label(compra.getResumenProductos()
+            + " · Total: " + String.format(Locale.ROOT, "$%.2f", compra.getTotal().doubleValue()));
+        lblProductos.getStyleClass().add("texto-secundario");
+        lblProductos.setWrapText(true);
+
+        datos.getChildren().addAll(lblReferencia, lblFecha, lblProductos);
+
+        VBox estado = new VBox(3);
+        estado.setAlignment(Pos.CENTER_RIGHT);
+        Label lblEstado = new Label(compra.isConfirmada() ? "Compra confirmada" : "Proforma");
+        lblEstado.getStyleClass().add("etiqueta");
+
+        Label lblPlazo = new Label(textoPlazo(compra));
+        if (compra.isConfirmada() && !compra.isDentroPlazo()) {
+            lblPlazo.getStyleClass().add("etiqueta-peligro");
+        } else if (compra.isConfirmada()) {
+            lblPlazo.getStyleClass().add("mensaje-ok");
+        } else {
+            lblPlazo.getStyleClass().add("texto-secundario");
+        }
+
+        estado.getChildren().addAll(lblEstado, lblPlazo);
+
+        Button anular = new Button(compra.isConfirmada() ? "Anular compra" : "Anular proforma");
+        anular.getStyleClass().add("boton-peligro");
+        anular.setDisable(!compra.isAnulable());
+        if (!compra.isAnulable()) {
+            anular.setTooltip(new Tooltip("Fuera del plazo de "
+                + Vendedor.DIAS_LIMITE_DEVOLUCION + " días."));
+        }
+        anular.setOnAction(e -> confirmarAnulacionCompra(compra));
+
+        fila.getChildren().addAll(datos, estado, anular);
+        return fila;
+    }
+
+    private String textoPlazo(CompraCliente compra) {
+        if (!compra.isConfirmada()) {
+            return "Sin límite de devolución";
+        }
+        if (compra.getFecha() == null) {
+            return "Fecha no verificable";
+        }
+        String dias = compra.getDiasTranscurridos() == 1 ? "1 día" : compra.getDiasTranscurridos() + " días";
+        return compra.isDentroPlazo()
+            ? "Dentro del plazo · " + dias
+            : "Fuera del plazo · " + dias;
+    }
+
+    private String formatearFechaCompra(LocalDateTime fecha) {
+        return fecha == null ? "No disponible"
+            : fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+    }
+
+    private void confirmarAnulacionCompra(CompraCliente compra) {
+        Navegador.cerrarOverlay();
+        String mensaje = compra.isConfirmada()
+            ? "¿Anular la compra " + compra.getReferencia() + " del "
+                + formatearFechaCompra(compra.getFecha()) + "? Se devolverán "
+                + compra.getLineas() + " línea(s) al inventario. Esta acción no se puede deshacer."
+            : "¿Anular la proforma " + compra.getReferencia()
+                + "? Esta acción no se puede deshacer.";
+        Navegador.confirmar("Confirmar anulación", mensaje, () -> {
+            if (vendedor.eliminarVenta(compra.getReferencia())) {
+                actualizarResumenCaja();
+                if (!campoBusqueda.getText().isBlank()) {
+                    buscarProducto();
+                }
+                mostrarMensajeExito("Compra o proforma anulada: " + compra.getReferencia());
+            } else {
+                mostrarMensaje("No se pudo anular. Verifica el estado o el plazo de devolución.");
+            }
         });
     }
 
