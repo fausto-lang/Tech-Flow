@@ -748,6 +748,71 @@ class VendedorTest {
     }
 
     @Test
+    @DisplayName("Importar filas repetidas combina cantidades usando el ID canónico del producto")
+    void importarOrdenCombinaProductosDuplicadosIgnorandoMayusculas() {
+        Vendedor vendedor = vendedor();
+        MotorCSV csv = new MotorCSV(directorio);
+        String ruta = directorio.resolve("ordenes-duplicadas.csv").toString();
+        csv.escribirCSV(ruta, List.of(
+                new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "2", "12345678", "70123456"},
+                new String[]{"ext-1", "Cliente Ejemplo", "p1", "3", "12345678", "70123456"}));
+
+        assertTrue(vendedor.ingresarOrdenDesdeArchivo(ruta));
+
+        List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
+        assertEquals(2, ventas.size());
+        assertEquals("P1", ventas.get(1)[5]);
+        assertEquals("5", ventas.get(1)[7]);
+    }
+
+    @Test
+    @DisplayName("No permite importar cantidades duplicadas que exceden el entero máximo")
+    void importarOrdenRechazaDesbordamientoAlCombinarCantidades() {
+        Vendedor vendedor = vendedor();
+        MotorCSV csv = new MotorCSV(directorio);
+        String ruta = directorio.resolve("ordenes-desbordadas.csv").toString();
+        csv.escribirCSV(ruta, List.of(
+                new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "2147483647", "12345678", "70123456"},
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "1", "12345678", "70123456"}));
+
+        assertFalse(vendedor.ingresarOrdenDesdeArchivo(ruta));
+        assertEquals(0, csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).size());
+        assertEquals(10, vendedor.buscarEnInventario("P1").getStock());
+    }
+
+    @Test
+    @DisplayName("Rechaza combinar líneas de una orden con clientes diferentes")
+    void importarOrdenRechazaDatosDeClienteInconsistentes() {
+        Vendedor vendedor = vendedor();
+        MotorCSV csv = new MotorCSV(directorio);
+        String ruta = directorio.resolve("ordenes-clientes-inconsistentes.csv").toString();
+        csv.escribirCSV(ruta, List.of(
+                new String[]{"idOrden", "nombreCliente", "idProducto", "cantidad", "ciCliente", "telefonoCliente"},
+                new String[]{"EXT-1", "Cliente Ejemplo", "P1", "1", "12345678", "70123456"},
+                new String[]{"EXT-1", "Otro Cliente", "P1", "1", "12345678", "70123456"}));
+
+        assertFalse(vendedor.ingresarOrdenDesdeArchivo(ruta));
+        assertEquals(0, csv.leerCSV(csv.rutaDatos("ventas.csv").toString()).size());
+    }
+
+    @Test
+    @DisplayName("Combina referencias equivalentes del mismo producto antes de crear una proforma")
+    void generarOrdenConReferenciasEquivalentesCombinaCantidades() {
+        Vendedor vendedor = vendedor();
+
+        String orden = vendedor.generarOrdenDeVenta(
+                "Cliente Ejemplo", Map.of("P1", 2, "p1", 3));
+
+        assertNotNull(orden);
+        MotorCSV csv = new MotorCSV(directorio);
+        List<String[]> ventas = csv.leerCSV(csv.rutaDatos("ventas.csv").toString());
+        assertEquals(2, ventas.size());
+        assertEquals("5", ventas.get(1)[7]);
+    }
+
+    @Test
     @DisplayName("Importar una orden crea una venta de tipo proforma")
     void importarOrdenCreaVentaProforma() {
         Vendedor vendedor = vendedor();

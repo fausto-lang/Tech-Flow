@@ -14,6 +14,8 @@
 - Se registra y muestra el total de ventas de cada vendedor.
 - Al confirmar una venta se solicita el monto recibido y se calcula el vuelto.
 - En “Nueva venta” se muestran como máximo 50 productos por página; los controles permiten recorrer el catálogo y la búsqueda filtra por código, nombre o marca mientras se escribe.
+- Al importar órdenes, las líneas repetidas se agrupan por el ID canónico del producto; se rechazan desbordamientos de cantidad y datos de cliente inconsistentes.
+- Las órdenes importadas combinan líneas duplicadas por ID de producto, respetan cantidades sin desbordamientos y rechazan datos de cliente inconsistentes dentro de una misma orden.
 - Los datos del cliente se validan en tiempo real; se exige nombre y apellido, además de CI y teléfono válidos.
 - Cada vendedor tiene un fondo de cambio individual; el vuelto se descuenta de ese fondo y se verifica que haya saldo suficiente.
 - Administración puede asignar y reponer fondos, además de retirar y conciliar el saldo.
